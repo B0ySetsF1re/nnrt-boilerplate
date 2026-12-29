@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { parse } from 'dotenv';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../config/index.js';
@@ -80,4 +81,25 @@ describe('dataSourceOptions', () => {
   it('should refuse a value that is neither true nor false', () => {
     expect(() => options({ TYPEORM_SSL: 'TRUE' })).toThrow(/TYPEORM_SSL must be true or false/);
   });
+});
+
+// A local start empties the database it reaches, so that must never be another project's.
+describe('local settings', () => {
+  const root = join(import.meta.dirname, '../../../..');
+  const read = (path: string) => readFileSync(join(root, path), 'utf8');
+  const compose = read('docker-compose.yaml');
+
+  it('should publish Postgres on 127.0.0.1 only, which fails when the port is taken', () => {
+    expect(compose).toContain("- '127.0.0.1:${POSTGRES_PORT:-5432}:5432'");
+  });
+
+  it.each(['development', 'test', 'example'])(
+    'should name that address and a database of this project in .env.%s',
+    (name) => {
+      const env = parse(read(`apps/api/.env.${name}`));
+      expect(env.TYPEORM_HOST).toBe('127.0.0.1');
+      expect(env.TYPEORM_DATABASE).not.toBe('postgres');
+      expect(compose).toContain(`POSTGRES_DB: ${env.TYPEORM_DATABASE}\n`);
+    },
+  );
 });

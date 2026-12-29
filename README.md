@@ -34,6 +34,9 @@ If port 5432 is taken, choose another one before all commands here and below:
 export POSTGRES_PORT=55432 TYPEORM_PORT=55432
 ```
 
+If the API says `database "app_local" does not exist`, it has reached the Postgres of another project: check both.
+After changing that name, run `docker compose down -v` once.
+
 The API needs port 8080 and the web app 3000. To move the API, for example to 8090:
 
 ```sh

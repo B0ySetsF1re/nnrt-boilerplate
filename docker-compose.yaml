@@ -2,9 +2,13 @@ services:
   postgres:
     image: postgres:18-alpine
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      # With the address, this fails when another Postgres has the port. Without it, both would run,
+      # and `npm run dev` could reach the other one and empty its database.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     environment:
       POSTGRES_PASSWORD: postgres
+      # A name of this project, so that the API can't start on another project's Postgres.
+      POSTGRES_DB: app_local
     healthcheck:
       # Over TCP: while the image sets itself up, the server only listens on a socket.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
@@ -62,7 +66,7 @@ services:
       TYPEORM_SSL: 'false'
       TYPEORM_CACHE: 'true'
       TYPEORM_LOGGING: '["error", "warn"]'
-      TYPEORM_DATABASE: postgres
+      TYPEORM_DATABASE: app_local
       TYPEORM_USERNAME: postgres
       TYPEORM_PASSWORD: postgres
       TYPEORM_DROP_SCHEMA: 'false'

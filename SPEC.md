@@ -154,7 +154,9 @@ The API prepares its database every time it starts, in this order:
 | Deployed dev | no              | yes                        | no             | no           |
 | Production   | no              | no                         | yes            | no           |
 
-**So every local start or reload empties the database.** The sample admin is `example@e.mail` with the password
+**So every local start or reload empties the database.** Two things keep that away from another project's Postgres on
+the same machine: ours is only published on `127.0.0.1`, which fails if the port is taken there, and the
+database has a name of its own, `app_local`. The sample admin is `example@e.mail` with the password
 `password`.
 
 The API refuses to start with a dangerous combination, whatever the settings say:
@@ -195,7 +197,7 @@ local values. Deployed values are in `infra/ecs.tf`.
 | `STORE_FILE_SIZE`                                                      | `5e6`                                         | `5000000`                   | Largest upload, in bytes                                                    |
 | `STORE_MIME_TYPE`                                                      | JPEG, PNG                                     | same                        | Allowed types, as a JSON list                                               |
 | `TYPEORM_TYPE`                                                         | `postgres`                                    | same                        |                                                                             |
-| `TYPEORM_HOST`, `TYPEORM_PORT`, `TYPEORM_DATABASE`, `TYPEORM_USERNAME` | the Postgres of `docker-compose.yaml`         | RDS                         |                                                                             |
+| `TYPEORM_HOST`, `TYPEORM_PORT`, `TYPEORM_DATABASE`, `TYPEORM_USERNAME` | `127.0.0.1`, `5432`, `app_local`, `postgres`  | RDS                         | Local: the Postgres of `docker-compose.yaml`                                |
 | `TYPEORM_PASSWORD`                                                     | `postgres`                                    | generated                   | Secret                                                                      |
 | `TYPEORM_SSL`, `TYPEORM_SSL_CA`                                        | `false`                                       | `true`, a file in the image | Encrypted connection, and the certificate it must match                     |
 | `TYPEORM_CACHE`                                                        | `true`                                        | same                        | Allows `?cache=` in requests                                                |
