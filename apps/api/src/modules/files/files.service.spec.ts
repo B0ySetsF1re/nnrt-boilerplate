@@ -6,7 +6,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import { ErrorTypeEnum, UserRoleEnum } from '@repo/contracts';
 import { plainToClass, plainToClassFromExist, plainToInstance } from 'class-transformer';
-import type { Repository } from 'typeorm';
+import { DataSource, type Repository } from 'typeorm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FindManyOptionsDto } from '../../common/dto/index.js';
@@ -340,6 +340,22 @@ describe('FilesService', () => {
       it('should list nothing for an owner without an id', async () => {
         await expect(service.selectAll(undefined, { id: undefined })).rejects.toThrow();
       });
+
+      it('should log an outage in both reads, and answer as before', async () => {
+        const outage = Object.assign(new Error('Connection terminated'), { code: 'ECONNRESET' });
+        vi.spyOn(module.get(DataSource), 'createQueryRunner').mockImplementation(() => {
+          throw outage;
+        });
+        const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        await expect(service.selectAll()).rejects.toEqual(
+          new NotFoundException(ErrorTypeEnum.FILES_NOT_FOUND),
+        );
+        await expect(service.selectOne({ id: randomUUID() })).rejects.toEqual(
+          new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND),
+        );
+        const message = 'Error ECONNRESET: Connection terminated';
+        expect(log.mock.calls).toEqual([[message], [message]]);
+      });
     });
 
     describe('createOne', () => {
@@ -363,7 +379,10 @@ describe('FilesService', () => {
         await expect(newFile(user, { filename: 'key', fileSize: '0' })).rejects.toEqual(
           new ConflictException(ErrorTypeEnum.FILE_ALREADY_EXIST),
         );
-        expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/key.*store is down/));
+        expect(log.mock.calls).toEqual([
+          [expect.stringMatching(/^QueryFailedError 23514: .*violates check constraint/)],
+          [expect.stringMatching(/key.*store is down/)],
+        ]);
       });
     });
 
@@ -383,9 +402,11 @@ describe('FilesService', () => {
         const { id } = await newFile(user);
         storage.deleteOne.mockClear();
         vi.spyOn(files(), 'remove').mockRejectedValueOnce(new Error('connection lost'));
+        const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
         await expect(service.deleteOne(user, { id })).rejects.toEqual(
           new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND),
         );
+        expect(log).toHaveBeenCalledExactlyOnceWith('Error: connection lost');
         expect(storage.deleteOne).not.toHaveBeenCalled();
         expect(await exists(id)).toBe(true);
       });

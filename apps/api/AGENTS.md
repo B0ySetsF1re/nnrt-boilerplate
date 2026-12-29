@@ -22,6 +22,8 @@ common jobs are `.claude/skills/add-api-module/SKILL.md` and `.claude/skills/cre
 - **The password hash never leaves the API.** `UserEntity.password` isn't selected by default; only sign-in
   asks for it. When a response contains a user, pick `id` and `role` or return a loaded entity through
   `ClassSerializerInterceptor`.
+- **A `catch` that turns a database error into an answer** calls `logCause` from `src/common/errors` first. Never log
+  the error itself: a failed query carries its parameters, password hashes included.
 - **Column names from a client** go through `applyQueryOptions`, never into a query string.
 - **Settings**: read secrets and other text with `ConfigService.getString`, since `get` turns digits into
   a number, and on/off settings with `readFlag`. A new variable goes into `.env.example`,

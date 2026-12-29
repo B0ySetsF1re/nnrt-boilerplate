@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
+import { ErrorTypeEnum } from '@repo/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type RunningApi, freePort, startApi } from './setup/api.js';
@@ -48,7 +49,15 @@ describe('without a database', () => {
     await docker('rm', '-f', '-v', container);
   });
 
-  it('should keep answering status/live', async () => {
+  it('should keep answering status/live, and log why sign-in fails', async () => {
+    const signIn = async () => {
+      const response = await fetch(`${api.origin}/api/v1/auth/signin`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'example@e.mail', password: 'password' }),
+      });
+      return { status: response.status, body: await response.json() };
+    };
     const get = async (path: string) => {
       const response = await fetch(`${api.origin}/api/v1${path}`);
       return { status: response.status, body: await response.json() };
@@ -56,6 +65,8 @@ describe('without a database', () => {
     const live = { status: 200, body: { error: 'Ok', data: { status: 'ok' } } };
     expect(await get('/status/live')).toEqual(live);
     expect((await get('/status')).status).toBe(200);
+    expect((await signIn()).status).toBe(201);
+    expect(api.output()).not.toContain('ERROR');
 
     await docker('stop', container);
 
@@ -64,5 +75,22 @@ describe('without a database', () => {
       body: { error: { database: { status: 'down' } }, statusCode: 503, message: [null] },
     });
     expect(await get('/status/live')).toEqual(live);
+
+    // The answer of the first version. The log tells it from a wrong password.
+    expect(await signIn()).toEqual({
+      status: 401,
+      body: {
+        error: 'Unauthorized',
+        statusCode: 401,
+        message: [ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS],
+      },
+    });
+    // The health check logs a line of its own.
+    const errors = api
+      .output()
+      .split('\n')
+      .filter((line) => line.includes('[UsersService]'));
+    expect(errors).toEqual([expect.stringMatching(/ERROR.*Error( \w+)?: .*(connect|ECONN)/i)]);
+    expect(errors[0]).not.toMatch(/example@e\.mail|password/);
   });
 });

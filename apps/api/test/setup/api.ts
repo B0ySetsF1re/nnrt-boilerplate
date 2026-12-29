@@ -19,6 +19,8 @@ const END_WITH_PARENT = 'data:text/javascript,process.once("disconnect", () => p
 
 export interface RunningApi {
   readonly origin: string;
+  /** What the API has written so far. */
+  readonly output: () => string;
   /** Stops the API and removes its database and files. */
   readonly stop: () => Promise<void>;
 }
@@ -104,7 +106,7 @@ export async function startApi(env: Record<string, string> = {}): Promise<Runnin
       if (Date.now() > deadline) throw new Error(`The API doesn't answer:\n${output}`);
       await setTimeout(50);
     }
-    return { origin, stop };
+    return { origin, output: () => output, stop };
   } catch (error) {
     await stop().catch((cause) => console.error(cause));
     throw error;

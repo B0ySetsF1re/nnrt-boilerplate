@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { instanceToInstance, plainToClassFromExist, plainToInstance } from 'class-transformer';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ErrorTypeEnum, UserRoleEnum } from '@repo/contracts';
 import { DataSource, EntityPropertyNotFoundError } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ConfigModule } from '../../config/index.js';
 import { DatabaseModule } from '../../database/index.js';
@@ -59,6 +59,73 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('when the database fails', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const outage = Object.assign(new Error('Connection terminated'), { code: 'ECONNRESET' });
+    const logged = async (work: () => Promise<unknown>, answer: Error): Promise<string[]> => {
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      try {
+        await expect(work()).rejects.toEqual(answer);
+        return log.mock.calls.flat();
+      } finally {
+        log.mockRestore();
+      }
+    };
+
+    it('should log why a user cannot be saved, without the password hash', async () => {
+      const save = vi.spyOn(service.userEntityRepository, 'save');
+      const messages = await logged(
+        () => service.createOne({ ...expected, id: undefined, lastName: null }),
+        new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST),
+      );
+      const error: any = await (save.mock.results[0].value as Promise<unknown>).catch((e) => e);
+      save.mockRestore();
+
+      expect(error.parameters).toContainEqual(expect.stringMatching(/^\$2b\$/));
+      expect(messages).toEqual([
+        'QueryFailedError 23502: null value in column "lastName" of relation "users" violates not-null constraint',
+      ]);
+    });
+
+    it('should log an outage in every method, and answer as before', async () => {
+      const { userEntityRepository: repository } = service;
+      const user = await service.createOne({ ...expected, id: undefined, email: 'out@e.mail' });
+      const notFound = new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
+      const taken = new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
+      const message = 'Error ECONNRESET: Connection terminated';
+
+      vi.spyOn(repository, 'save').mockRejectedValue(outage);
+      expect(await logged(() => service.createOne(expected), taken)).toEqual([message]);
+      expect(await logged(() => service.updateOne(user, {}), taken)).toEqual([message]);
+      vi.spyOn(repository, 'remove').mockRejectedValue(outage);
+      expect(await logged(() => service.deleteOne({ id: user.id }), notFound)).toEqual([message]);
+      vi.spyOn(module.get(DataSource), 'createQueryRunner').mockImplementation(() => {
+        throw outage;
+      });
+      expect(await logged(() => service.selectOne({ id: user.id }), notFound)).toEqual([message]);
+      expect(
+        await logged(
+          () => service.selectAll(),
+          new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND),
+        ),
+      ).toEqual([message]);
+
+      vi.restoreAllMocks();
+      await service.deleteOne({ id: user.id });
+    });
+
+    it('should not log a missing user or a taken email', async () => {
+      const id = randomUUID();
+      const notFound = new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
+      expect(await logged(() => service.selectOne({ id }), notFound)).toEqual([]);
+
+      const taken = new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
+      const copy = { ...expected, id: undefined, email: 'example@e.mail' };
+      expect(await logged(() => service.createOne(copy), taken)).toEqual([]);
+    });
   });
 
   describe('createOne', () => {

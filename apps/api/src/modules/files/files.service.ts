@@ -19,6 +19,7 @@ import {
 } from 'typeorm';
 
 import type { FindManyOptionsDto } from '../../common/dto/index.js';
+import { logCause } from '../../common/errors/index.js';
 import { type QueryOptions, applyQueryOptions } from '../../common/query/apply-query-options.js';
 import { StorageService } from '../../multipart/index.js';
 
@@ -62,7 +63,8 @@ export class FilesService {
     // The answer contains the owner, so nothing else of the user may get in here.
     const owner = { id, role };
     const entity = this.fileEntityRepository.create({ ...entityLike, owner });
-    return this.fileEntityRepository.save(entity, options).catch(async () => {
+    return this.fileEntityRepository.save(entity, options).catch(async (error) => {
+      logCause(this.logger, error);
       await this.removeStored(entityLike.filename);
       throw new ConflictException(ErrorTypeEnum.FILE_ALREADY_EXIST);
     });
@@ -106,7 +108,8 @@ export class FilesService {
       // anything to return, as with `select=owner`, isn't on the page but does count.
       const result = await qb.getMany();
       return new PaginationFilesDto([result, await qb.getCount()]);
-    } catch {
+    } catch (error) {
+      logCause(this.logger, error);
       throw new NotFoundException(ErrorTypeEnum.FILES_NOT_FOUND);
     }
   }
@@ -123,7 +126,8 @@ export class FilesService {
     return this.find(options)
       .where(conditions)
       .getOneOrFail()
-      .catch(() => {
+      .catch((error) => {
+        logCause(this.logger, error);
         throw new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND);
       });
   }
@@ -141,7 +145,8 @@ export class FilesService {
     options?: RemoveOptions,
   ): Promise<FileEntity> {
     const entity = await this.selectOne({ ...conditions, owner: { id: owner.id } });
-    const removed = await this.fileEntityRepository.remove(entity, options).catch(() => {
+    const removed = await this.fileEntityRepository.remove(entity, options).catch((error) => {
+      logCause(this.logger, error);
       throw new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND);
     });
     await this.removeStored(entity.filename);

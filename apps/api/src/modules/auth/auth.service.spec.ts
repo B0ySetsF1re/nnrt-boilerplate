@@ -1,14 +1,14 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Logger, UnauthorizedException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { JwtModule } from '@nestjs/jwt';
 import { ErrorTypeEnum, UserRoleEnum } from '@repo/contracts';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ConfigModule, ConfigService } from '../../config/index.js';
 import { DatabaseModule } from '../../database/index.js';
 
 import type { UserEntity } from '../users/entities/index.js';
-import { UsersModule } from '../users/index.js';
+import { UsersModule, UsersService } from '../users/index.js';
 
 import { AuthService } from './auth.service.js';
 import type { CreateProfileDto } from './dto/index.js';
@@ -25,6 +25,9 @@ describe('AuthService', () => {
   } as UserEntity;
 
   let service: AuthService;
+  let users: UsersService;
+
+  afterEach(() => vi.restoreAllMocks());
 
   beforeAll(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -48,6 +51,7 @@ describe('AuthService', () => {
     }).compile();
 
     service = module.get<AuthService>(AuthService);
+    users = module.get<UsersService>(UsersService);
   });
 
   it('should be defined', () => {
@@ -101,6 +105,16 @@ describe('AuthService', () => {
   });
 
   describe('validateUser', () => {
+    it('should log a failure that UsersService has not logged, and answer as before', async () => {
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      vi.spyOn(users, 'selectOne').mockRejectedValue(new TypeError('x is undefined'));
+
+      await expect(service.validateUser(expected)).rejects.toEqual(
+        new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS),
+      );
+      expect(log).toHaveBeenCalledExactlyOnceWith('TypeError: x is undefined');
+    });
+
     it('should be return user entity', async () => {
       const received = await service.validateUser(expected);
       expect(received.id).toEqual(expected.id);

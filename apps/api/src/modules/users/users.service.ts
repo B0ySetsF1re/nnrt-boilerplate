@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ErrorTypeEnum } from '@repo/contracts';
 import { instanceToPlain } from 'class-transformer';
@@ -11,6 +11,7 @@ import {
   type SelectQueryBuilder,
 } from 'typeorm';
 
+import { logCause } from '../../common/errors/index.js';
 import { type QueryOptions, applyQueryOptions } from '../../common/query/apply-query-options.js';
 
 import { FileEntity } from '../files/entities/index.js';
@@ -23,6 +24,11 @@ import { UserEntity } from './entities/index.js';
  */
 @Injectable()
 export class UsersService {
+  /**
+   * [description]
+   */
+  private readonly logger = new Logger(UsersService.name);
+
   /**
    * [description]
    * @param userEntityRepository
@@ -42,7 +48,8 @@ export class UsersService {
     options?: SaveOptions,
   ): Promise<UserEntity> {
     const entity = this.userEntityRepository.create(entityLike);
-    const { id } = await this.userEntityRepository.save(entity, options).catch(() => {
+    const { id } = await this.userEntityRepository.save(entity, options).catch((error) => {
+      logCause(this.logger, error);
       throw new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
     });
 
@@ -84,7 +91,8 @@ export class UsersService {
     return qb
       .getManyAndCount()
       .then((data) => new PaginationUsersDto(data))
-      .catch(() => {
+      .catch((error) => {
+        logCause(this.logger, error);
         throw new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND);
       });
   }
@@ -103,7 +111,8 @@ export class UsersService {
     return this.find(options, access)
       .where(conditions)
       .getOneOrFail()
-      .catch(() => {
+      .catch((error) => {
+        logCause(this.logger, error);
         throw new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
       });
   }
@@ -126,7 +135,8 @@ export class UsersService {
     }
 
     const entity = this.userEntityRepository.merge(mergeIntoEntity, entityLike);
-    const { id } = await this.userEntityRepository.save(entity, options).catch(() => {
+    const { id } = await this.userEntityRepository.save(entity, options).catch((error) => {
+      logCause(this.logger, error);
       throw new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
     });
 
@@ -143,7 +153,8 @@ export class UsersService {
     options?: RemoveOptions,
   ): Promise<UserEntity> {
     const entity = await this.selectOne(conditions);
-    return this.userEntityRepository.remove(entity, options).catch(() => {
+    return this.userEntityRepository.remove(entity, options).catch((error) => {
+      logCause(this.logger, error);
       throw new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
     });
   }

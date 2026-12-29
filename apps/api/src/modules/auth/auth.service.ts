@@ -1,9 +1,10 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorTypeEnum } from '@repo/contracts';
 import bcrypt from 'bcrypt';
 import type { FindOptionsWhere } from 'typeorm';
 
+import { logCause } from '../../common/errors/index.js';
 import { ConfigService } from '../../config/index.js';
 
 import type { UserEntity } from '../users/entities/index.js';
@@ -21,6 +22,11 @@ export class AuthService {
    * @private
    */
   private expiresIn = this.configService.get<number>('PASSPORT_EXPIRES');
+
+  /**
+   * [description]
+   */
+  private readonly logger = new Logger(AuthService.name);
 
   /**
    * [description]
@@ -81,7 +87,8 @@ export class AuthService {
         { loadEagerRelations: false, select },
         { withHidden: withPassword },
       )
-      .catch(() => {
+      .catch((error) => {
+        logCause(this.logger, error);
         throw new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS);
       });
   }

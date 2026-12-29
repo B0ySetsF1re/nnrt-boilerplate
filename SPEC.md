@@ -225,7 +225,8 @@ Kept from the first version, because clients may rely on them or because fixing 
 - **`/users` and `/files` sort differently**, see [Lists and columns](#lists-and-columns).
 - **Some files stay in storage without a row:** all files of a deleted user, and a file whose removal from storage
   failed. The second is logged, and the request still succeeds.
-- **Database errors in some queries look like "not found" or "already exists"**, without a line in the log.
+- **Database errors in some queries look like "not found", "already exists" or wrong credentials**, also when the
+  database is down. The log has the real cause, without any values.
 
 ## Not included
 
