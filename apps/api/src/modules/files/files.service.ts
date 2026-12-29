@@ -158,7 +158,10 @@ export class FilesService {
   }
 
   /**
-   * The order a client asked for. Unlike the `order` of the DTO, `desc` works without `asc`
+   * The order a client asked for, or else the upload order. Unlike the `order` of the DTO, `desc`
+   * works without `asc`.
+   *
+   * Every order ends with the unique id, or files that are equal could change places between pages
    * @param options
    */
   private orderOf(options?: FindManyOptionsDto<FileEntity>): QueryOptions['order'] {
@@ -169,12 +172,12 @@ export class FilesService {
       .filter(([, names]) => names.some((name) => !metadata.findColumnWithPropertyPath(name)))
       .map(([direction]) => `each value in ${direction} must be a column of a file`);
     if (unknown.length) throw new BadRequestException(unknown);
+    if (!asc.length && !desc.length) return { createdAt: 'ASC', id: 'ASC' };
 
     const order = Object.fromEntries([
       ...asc.map((name) => [name, 'ASC'] as const),
       ...desc.map((name) => [name, 'DESC'] as const),
     ]);
-    // Ends with a unique column, or files that are equal could change places between two pages.
     return { ...order, id: order.id ?? 'DESC' };
   }
 

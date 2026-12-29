@@ -248,7 +248,7 @@ describe('FilesService', () => {
       });
 
       // Without a last, unique column a file could be on two pages, and another one on none.
-      it.each([{}, { asc: 'mimetype' }, { desc: ['encoding', 'mimetype'] }])(
+      it.each([{ asc: 'mimetype' }, { desc: ['encoding', 'mimetype'] }])(
         'should sort files that are equal by id, highest first: %j',
         async (query) => {
           for (let i = 0; i < 3; i++) await newFile(user);
@@ -260,6 +260,32 @@ describe('FilesService', () => {
           expect(ids).toEqual([...ids].sort().reverse());
         },
       );
+
+      it('should keep the upload order without sorting, also across pages', async () => {
+        for (const title of ['f', 'd', 'e']) await newFile(user, { title });
+        const uploaded = ['c', 'a', 'b', 'f', 'd', 'e'];
+
+        expect(await titles({})).toEqual(uploaded);
+        expect(await titles({ select: 'title' })).toEqual(uploaded);
+        for (const [page, title] of uploaded.entries()) {
+          expect(await list({ select: 'title', take: '1', page: `${page + 1}` })).toEqual({
+            result: [{ title }],
+            total: 6,
+          });
+        }
+      });
+
+      it('should sort files uploaded at the same moment by id', async () => {
+        const createdAt = new Date('2021-01-15T05:43:30.034Z');
+        for (let i = 0; i < 5; i++) await newFile(user, { createdAt });
+        const ids: string[] = [];
+        for (let page = 1; page <= 8; page++) {
+          ids.push(...(await list({ take: '1', page: `${page}` })).result.map(({ id }) => id));
+        }
+        expect(new Set(ids).size).toBe(8);
+        // Older than the three files that every test starts with.
+        expect(ids.slice(0, 5)).toEqual(ids.slice(0, 5).sort());
+      });
 
       it('should sort by id in the given direction', async () => {
         const ids = (await list({ asc: 'id' })).result.map(({ id }) => id);

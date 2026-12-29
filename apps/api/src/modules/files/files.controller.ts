@@ -1,4 +1,4 @@
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import {
   Res,
   Get,
@@ -62,6 +62,18 @@ export class FilesController {
    */
   @Get()
   @ApiBearerAuth()
+  // The DTO describes the sorting of /users, which differs.
+  @ApiQuery({
+    name: 'asc',
+    description:
+      'Columns to sort by, lowest first. Without asc and desc, files are in upload order. An unknown column is refused',
+  })
+  @ApiQuery({
+    name: 'desc',
+    description:
+      'Columns to sort by, highest first. They come after the columns in asc, and win if a column is in both',
+    default: [],
+  })
   @UseGuards(JwtAuthGuard)
   public async selectAll(
     @User() owner: UserEntity,

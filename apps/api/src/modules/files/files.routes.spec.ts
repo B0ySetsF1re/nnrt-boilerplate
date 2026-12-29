@@ -119,6 +119,22 @@ describe('/files', () => {
   });
 
   describe('GET', () => {
+    it('should keep the upload order without sorting', async () => {
+      const uploaded = ['c.png', 'a.png', 'e.png', 'b.png', 'd.png'];
+      for (const title of uploaded) await upload('abc', title);
+
+      const pages = [];
+      for (const page of [1, 2, 3, 4, 5]) {
+        pages.push((await send(`?take=1&page=${page}`)).body.data.result[0].title);
+      }
+
+      expect(pages).toEqual(uploaded);
+      expect((await send('?select=title')).body.data).toEqual({
+        result: uploaded.map((title) => ({ title })),
+        total: 5,
+      });
+    });
+
     it('should page and sort by a column that is not selected', async () => {
       for (const title of ['c.png', 'a.png', 'b.png']) await upload('abc', title);
 
