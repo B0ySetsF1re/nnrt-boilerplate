@@ -12,7 +12,7 @@ CHANGELOG.md
 # Uploaded files
 /apps/api/static
 
-# Approved spec and plan, kept as written
+# Working notes, which git ignores
 /docs/superpowers
 
 # Written by the Swagger plugin during the build

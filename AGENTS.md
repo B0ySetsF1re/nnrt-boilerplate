@@ -53,7 +53,7 @@ CI also runs `npm run format:check`, `npm audit --audit-level=high --omit=dev` a
 ## How to work
 
 1. **Design.** For anything bigger than a small fix, agree on what to build first. Write it down in
-   `docs/superpowers/specs`.
+   `docs/superpowers/specs`, which git ignores.
 2. **Plan.** Split it into steps that can each be tested, in `docs/superpowers/plans`.
 3. **Tests first.** Write the failing test, see it fail, then write the code.
 4. **Review.** Check the diff against `SPEC.md` and this file before you call it done, and run what CI

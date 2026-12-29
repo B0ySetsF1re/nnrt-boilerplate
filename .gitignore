@@ -49,6 +49,10 @@ bpn.env
 *.tfstate.*
 *.tfplan
 
+# Working notes: designs, plans and reports
+/docs/superpowers
+.superpowers
+
 # Personal to each user of Claude Code
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
