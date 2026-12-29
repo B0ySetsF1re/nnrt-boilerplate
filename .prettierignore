@@ -10,7 +10,7 @@ package-lock.json
 CHANGELOG.md
 
 # Uploaded files
-/static
+/apps/api/static
 
 # Approved spec and plan, kept as written
 /docs/superpowers

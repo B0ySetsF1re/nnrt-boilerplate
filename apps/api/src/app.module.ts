@@ -1,14 +1,28 @@
 import { Module } from '@nestjs/common';
 
-import { ConfigModule } from './config/index.js';
+import { ConfigModule, ConfigService } from './config/index.js';
 import { DatabaseModule } from './database/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { UsersModule } from './modules/users/index.js';
+import { MultipartModule } from './multipart/index.js';
 
 /**
  * [description]
  */
 @Module({
-  imports: [ConfigModule, DatabaseModule, UsersModule, AuthModule],
+  imports: [
+    MultipartModule.registerAsync({
+      useFactory: (config: ConfigService) => ({
+        limits: {
+          fileSize: config.get<number>('STORE_FILE_SIZE'),
+        },
+      }),
+      inject: [ConfigService],
+    }),
+    DatabaseModule,
+    ConfigModule,
+    UsersModule,
+    AuthModule,
+  ],
 })
 export class AppModule {}

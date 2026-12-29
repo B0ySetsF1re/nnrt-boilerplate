@@ -5,6 +5,11 @@ dist
 next-env.d.ts
 *.tsbuildinfo
 
+# Uploads of local runs. The image belongs to the sample admin
+/apps/api/static/*
+!/apps/api/static/.gitkeep
+!/apps/api/static/40f6b7756228bd740dd93bac63709c50
+
 # Tests
 coverage
 static_test
