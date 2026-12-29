@@ -328,10 +328,16 @@ resource "aws_iam_role_policy" "deploy_iam" {
 # Networks, CloudFront and private DNS have random ids there. For those, the last statement below
 # forbids whatever is tagged as the other environment. infra/ gives everything it creates these tags.
 #
-# So the two environments are kept apart, but not completely. AWS has no way to limit everything: a
-# dev job could still remove the tags from production's private DNS, or start its own container in
-# production's network. The role can also change the networks, CloudFront and private DNS of other
-# projects in the account. If that matters, use separate AWS accounts.
+# So the two environments are kept apart, but not completely. AWS has no way to limit everything. A
+# dev job could still:
+#
+# - remove the tags from production's private DNS, and then change it
+# - give production's network another private DNS zone, which could hide the address of its database
+#   or API
+# - start its own container or load balancer in production's network
+#
+# The role can also change the networks, CloudFront and private DNS of other projects in the account.
+# If that matters, use separate AWS accounts.
 #
 # There is no sts:AssumeRole and no AWS managed policy such as PowerUserAccess, which includes it.
 # With it, the role could switch to any role that trusts the whole account, such as the ones CDK
@@ -472,7 +478,22 @@ resource "aws_iam_role_policy" "deploy" {
         }
       },
       {
-        # Wins over everything above. Lists are not affected: they have no tags.
+        # Every way to copy a database or its backups. AWS doesn't say whether it checks the source
+        # as well as the name of the copy, and with dev's role that could be production's data under
+        # a dev name. infra/ needs none of these. An administrator has to restore a backup.
+        Sid    = "NoCopiesOfDatabases"
+        Effect = "Deny"
+        Action = [
+          "rds:Copy*", "rds:CreateBlueGreenDeployment", "rds:CreateBranch", "rds:CreateDBCluster*",
+          "rds:CreateDBInstanceReadReplica", "rds:CreateGlobalCluster", "rds:CreateIntegration",
+          "rds:Modify*SnapshotAttribute", "rds:Restore*",
+          "rds:StartDBInstanceAutomatedBackupsReplication", "rds:StartExportTask",
+        ]
+        Resource = "*"
+      },
+      {
+        # Like every Deny, this wins over what is allowed above. Lists are not affected: they have no
+        # tags.
         Sid      = "KeepOutOfTheOtherEnvironment"
         Effect   = "Deny"
         Action   = ["cloudfront:*", "ec2:*", "servicediscovery:*"]

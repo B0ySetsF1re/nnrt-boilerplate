@@ -189,7 +189,7 @@ run "environments_are_separate" {
       for own, other in { dev = "prod", prod = "dev" } : [
         for s in jsondecode(aws_iam_role_policy.deploy[own].policy).Statement : {
           Action = s.Action, Resource = s.Resource, Condition = s.Condition
-        } if s.Effect == "Deny"
+        } if s.Sid == "KeepOutOfTheOtherEnvironment"
         ] == [{
           Action   = ["cloudfront:*", "ec2:*", "servicediscovery:*"]
           Resource = "*"
@@ -210,6 +210,53 @@ run "environments_are_separate" {
       ]
     ]))
     error_message = "Each deploy role should get its own environment's permissions."
+  }
+}
+
+run "deploy_role_cannot_take_data_out_of_a_database" {
+  command = plan
+
+  # These name a source and a new copy. AWS doesn't say whether it checks both, so production's data
+  # could end up under a name that belongs to dev.
+  assert {
+    condition = alltrue(flatten([
+      for policy in aws_iam_role_policy.deploy : [
+        for action in [
+          "rds:CopyDBClusterSnapshot", "rds:CopyDBSnapshot", "rds:CreateBlueGreenDeployment",
+          "rds:CreateBranch", "rds:CreateDBCluster", "rds:CreateDBInstanceReadReplica",
+          "rds:CreateGlobalCluster", "rds:CreateIntegration", "rds:ModifyDBClusterSnapshotAttribute",
+          "rds:ModifyDBSnapshotAttribute", "rds:RestoreDBClusterFromSnapshot",
+          "rds:RestoreDBInstanceFromDBSnapshot", "rds:RestoreDBInstanceToPointInTime",
+          "rds:StartDBInstanceAutomatedBackupsReplication", "rds:StartExportTask",
+          ] : anytrue([
+            for pattern in flatten([
+              for s in jsondecode(policy.policy).Statement : s.Action
+              if s.Effect == "Deny" && s.Resource == "*" && !can(s.Condition)
+            ]) : can(regex("^${replace(pattern, "*", ".*")}$", action))
+        ])
+      ]
+    ]))
+    error_message = "A deploy role must not be able to copy, restore, replicate, export or share a database."
+  }
+  assert {
+    condition = !anytrue(flatten([
+      for policy in aws_iam_role_policy.deploy : [
+        for action in [
+          "rds:AddTagsToResource", "rds:CreateDBInstance", "rds:CreateDBParameterGroup",
+          "rds:CreateDBSnapshot", "rds:CreateDBSubnetGroup", "rds:DeleteDBInstance",
+          "rds:DeleteDBParameterGroup", "rds:DeleteDBSubnetGroup", "rds:DescribeDBInstances",
+          "rds:DescribeDBParameterGroups", "rds:DescribeDBParameters", "rds:DescribeDBSubnetGroups",
+          "rds:ListTagsForResource", "rds:ModifyDBInstance", "rds:ModifyDBParameterGroup",
+          "rds:ModifyDBSubnetGroup", "rds:RebootDBInstance", "rds:RemoveTagsFromResource",
+          "rds:ResetDBParameterGroup",
+          ] : [
+          for pattern in flatten([
+            for s in jsondecode(policy.policy).Statement : s.Action if s.Effect == "Deny" && !can(s.Condition)
+          ]) : can(regex("^${replace(pattern, "*", ".*")}$", action))
+        ]
+      ]
+    ]))
+    error_message = "Terraform still has to create, change and destroy the environment's database, with its last snapshot."
   }
 }
 

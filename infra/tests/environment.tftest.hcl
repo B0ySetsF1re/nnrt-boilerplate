@@ -345,6 +345,15 @@ run "prod" {
     error_message = "Production should run images from its own repositories, which dev can't push to."
   }
   assert {
+    condition = alltrue([
+      for role in [aws_iam_role.execution, aws_iam_role.api] : (
+        role.permissions_boundary == "arn:aws:iam::123456789012:policy/shop-task-boundary-prod" &&
+        startswith(role.name, "shop-prod-")
+      )
+    ])
+    error_message = "Production's roles need production's boundary, or its deploy role may not create them."
+  }
+  assert {
     condition     = !aws_s3_bucket.uploads.force_destroy
     error_message = "Production's uploads bucket should not be destroyed while it holds files."
   }
@@ -585,6 +594,14 @@ run "connections" {
     error_message = "The database belongs in the subnets without a route to the internet."
   }
   assert {
+    condition = (
+      alltrue([for association in aws_route_table_association.public : association.route_table_id == "rtb-public"]) &&
+      { for route in aws_route_table.public.route : route.cidr_block => route.gateway_id } == { "0.0.0.0/0" = "igw-main" } &&
+      aws_vpc_endpoint.s3.route_table_ids == toset(["rtb-public"])
+    )
+    error_message = "The public subnets need the route to the internet, for images and for CloudFront."
+  }
+  assert {
     condition = alltrue([
       for subnets in [
         aws_lb.main.subnets,
@@ -806,6 +823,14 @@ run "permissions" {
       )
     ])
     error_message = "The deploy role may only create roles named <project>-<environment>-* with the boundary."
+  }
+  # A made-up provider doesn't show the tags it would set, so this reads the configuration.
+  assert {
+    condition = alltrue([
+      for tag, value in { Project = "var.project", Environment = "var.environment" } :
+      can(regex("default_tags \\{\\s+tags = \\{[^}]*\\n\\s*${tag}\\s*=\\s*${value}\\n", file("${path.module}/versions.tf")))
+    ])
+    error_message = "infra/bootstrap keeps dev's deploy role away from production by the tags Project and Environment. Both names have to match."
   }
 }
 
