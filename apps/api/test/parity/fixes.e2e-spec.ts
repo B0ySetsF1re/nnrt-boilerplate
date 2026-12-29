@@ -37,11 +37,12 @@ describe('fixes', () => {
     expect(Object.keys(owner).sort()).toEqual(['id', 'role']);
   });
 
-  it('rejects a file over the limit', async () => {
+  // 5,000,001 bytes is over the limit of 5,000,000 but under 5 MiB.
+  it.each([6_000_000, 5_000_001])('rejects a file over the limit: %i bytes', async (size) => {
     const { token } = await signUp();
     await upload(token);
     const png = fixture('small.png');
-    const content = Buffer.concat([png, Buffer.alloc(6_000_000 - png.length)]);
+    const content = Buffer.concat([png, Buffer.alloc(size - png.length)]);
 
     const { status } = await api('/files', { method: 'POST', token, form: fileForm({ content }) });
 

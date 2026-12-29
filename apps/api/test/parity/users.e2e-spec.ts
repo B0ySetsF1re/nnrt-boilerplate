@@ -12,6 +12,7 @@ import {
   expectInternalError,
   signUp,
   uniqueEmail,
+  upload,
   userId,
 } from './client.js';
 
@@ -448,6 +449,35 @@ describe('GET /users as admin', () => {
     const { body } = await list('&eager=false');
 
     expect(keysOf(body.data.result[0])).toEqual(USER_KEYS.filter((key) => key !== 'cover'));
+  });
+});
+
+describe('cover on users', () => {
+  it('is the download URL of an uploaded file, on one user and in the list', async () => {
+    const lastName = randomUUID().slice(0, 8);
+    const user = await signUp({ lastName });
+    const id = await userId(user.token);
+    const file = await upload(user.token);
+    const token = await adminToken();
+    const expected = {
+      id,
+      role: 'USER',
+      firstName: 'Ann',
+      lastName,
+      email: user.email,
+      createdAt: expect.stringMatching(TIMESTAMP),
+      updatedAt: expect.stringMatching(TIMESTAMP),
+      // The host comes from the server's CDN setting.
+      cover: expect.stringMatching(new RegExp(`^https?://[^/]+/api/v1/files/download/${file.id}$`)),
+    };
+
+    const one = await api(`/users/${id}`, { token });
+    expect(one.status).toBe(200);
+    expect(one.body).toEqual({ error: 'Ok', data: expected });
+
+    const list = await api(`/users?fullName=${lastName}`, { token });
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual({ error: 'Ok', data: { result: [expected], total: 1 } });
   });
 });
 

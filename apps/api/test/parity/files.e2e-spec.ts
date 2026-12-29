@@ -218,6 +218,21 @@ describe('GET /files', () => {
     expect(body.data).toEqual({ result: [{ id, title: 'small.png' }], total: 1 });
   });
 
+  it('returns a column selected without id', async () => {
+    const { token } = await signUp();
+    for (const title of ['a.png', 'b.png']) await upload(token, { title });
+
+    const { status, body } = await api('/files?select=title', { token });
+
+    // The same request on /users answers 404.
+    expect(status).toBe(200);
+    expect(body).toEqual({ error: 'Ok', data: { result: expect.any(Array), total: 2 } });
+    expect(body.data.result).toHaveLength(2);
+    expect(body.data.result).toEqual(
+      expect.arrayContaining([{ title: 'a.png' }, { title: 'b.png' }]),
+    );
+  });
+
   it('answers 500 for an unknown column', async () => {
     const { token } = await signUp();
 
