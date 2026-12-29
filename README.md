@@ -91,3 +91,7 @@ claude plugin install superpowers@claude-plugins-official --scope project
 ```
 
 Claude Code also asks once whether to use Context7, the documentation server in `.mcp.json`. It works without an account.
+
+## License
+
+[MIT](LICENSE)

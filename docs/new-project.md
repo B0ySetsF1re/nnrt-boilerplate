@@ -34,17 +34,18 @@ git commit -m "chore: start from the starter"
 
 ## Change the names
 
-| Where                                                                               | What                                                              |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `package.json`                                                                      | `name`, `author`, `homepage`, `repository`, `version`             |
-| `apps/api/package.json`, `apps/web/package.json`, `packages/contracts/package.json` | `version`, the same as in `package.json`                          |
-| `apps/api/src/app.setup.ts`, `apps/api/src/app.setup.spec.ts`                       | `nnrt-boilerplate API`, the title of the API docs and its test    |
-| `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`                                  | `nnrt-boilerplate`, the title and heading of the page             |
-| Every `nnrt_local`: `git grep nnrt_local`                                           | The local database, so that two projects can't empty each other's |
-| `.github/CODEOWNERS`                                                                | Who must review infrastructure and workflows                      |
-| `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md` | They still ask about Nest                                         |
-| `CHANGELOG.md`                                                                      | Empty it. `CD` fills it                                           |
-| `README.md`, `AGENTS.md`                                                            | The title and the first sentences                                 |
+| Where                                                                               | What                                                                                |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `package.json`                                                                      | `name`, `author`, `homepage`, `repository`, `version`                               |
+| `apps/api/package.json`, `apps/web/package.json`, `packages/contracts/package.json` | `version`, the same as in `package.json`                                            |
+| `apps/api/src/app.setup.ts`, `apps/api/src/app.setup.spec.ts`                       | `nnrt-boilerplate API`, the title of the API docs and its test                      |
+| `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`                                  | `nnrt-boilerplate`, the title and heading of the page                               |
+| Every `nnrt_local`: `git grep nnrt_local`                                           | The local database, so that two projects can't empty each other's                   |
+| `.github/CODEOWNERS`                                                                | Who must review infrastructure and workflows                                        |
+| `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md` | They still ask about Nest                                                           |
+| `LICENSE`                                                                           | The license of your project. Keep the notice of this one for the code you took over |
+| `CHANGELOG.md`                                                                      | Empty it. `CD` fills it                                                             |
+| `README.md`, `AGENTS.md`                                                            | The title and the first sentences                                                   |
 
 With `version` set to `0.0.0`, the first release is made from there.
 
