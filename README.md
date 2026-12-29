@@ -70,6 +70,7 @@ to the API, so open http://localhost:8080/api/docs instead.
 - [docs/new-project.md](docs/new-project.md): start your own project from this one
 - [docs/aws-setup.md](docs/aws-setup.md): put it on AWS, and what that costs
 - [docs/infrastructure.md](docs/infrastructure.md): how the AWS side works
+- [docs/secrets.md](docs/secrets.md): where secrets are, and adding one
 - [docs/trpc.md](docs/trpc.md): add tRPC
 - [AGENTS.md](AGENTS.md): conventions and rules, for people too
 

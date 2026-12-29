@@ -24,6 +24,7 @@ Steps 1 to 3 cost a few cents a month, for stored files. **Step 4 starts the rea
 | Four public IPv4 addresses                     | $14.60        |
 | Postgres `db.t4g.micro` with 20 GB             | $13.98        |
 | Private DNS zone                               | $0.50         |
+| One secret                                     | $0.40         |
 | **Total**                                      | **about $60** |
 
 These are list prices for us-east-1 from December 2026, without tax. Traffic, logs and image storage come on top,
@@ -116,6 +117,9 @@ the environment, so without this any branch could deploy production.
 | `SKIP_RELEASE`    | Optional. `true`: `CD` on `master` deploys without a new version                     |
 | `DRAFT_RELEASE`   | Optional. `true`: releases on GitHub start as drafts                                 |
 
+**Secrets.** If the project has its own (the starter has none), add them to both environments: see
+[secrets.md](secrets.md#add-a-secret).
+
 **Protect `master` before you deploy production.** `CD` doesn't look at the result of `CI`: without this rule, code whose
 tests fail can be merged, released and deployed. Under Settings, Rules, Rulesets, add a ruleset for `master` that requires a
 pull request and the checks `Quality`, `API tests`, `Web tests and build`, `Smoke test`, `Terraform` and
@@ -199,8 +203,7 @@ same happens when you remove the domain.
 
 ### New secrets
 
-Add 1 to `secrets_version` in the `.tfvars` file and run `CD`. That replaces the database password and the key for the
-tokens, so everyone has to sign in again. If the run fails, add 1 again before the next one.
+See [secrets.md](secrets.md): adding one of your own, changing it, and replacing the database password.
 
 ### Destroying an environment
 

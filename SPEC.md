@@ -178,7 +178,9 @@ This starter has no migrations, so **production can't be deployed yet**: `CD` st
 
 Environment variables win over the file `apps/api/.env.<NODE_ENV>`. Locally that is `.env.development`, which
 `npm run dev` copies from `.env.example` when it is missing; git ignores it. `.env.test` is committed and holds no
-secrets. Deployed values are in `infra/ecs.tf`.
+secrets. Deployed values are in `infra/ecs.tf`, and secrets in AWS Secrets Manager: see
+[docs/secrets.md](docs/secrets.md). The API doesn't start if a secret in `apps/api/src/config/app-secrets.ts` is missing or
+wrong. The starter has none there.
 
 | API                                                                    | Local                                         | Deployed                    | What                                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |

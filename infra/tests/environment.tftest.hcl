@@ -610,6 +610,17 @@ run "app_secrets_without_values" {
   expect_failures = [var.app_secrets]
 }
 
+run "app_secrets_cannot_replace_the_generated_ones" {
+  command = plan
+
+  variables {
+    app_secrets      = { TYPEORM_PASSWORD = "any" }
+    app_secret_names = ["TYPEORM_PASSWORD"]
+  }
+
+  expect_failures = [var.app_secret_names]
+}
+
 # --- What is connected to what -------------------------------------------------------------------
 
 run "connections" {

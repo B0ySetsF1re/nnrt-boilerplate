@@ -29,7 +29,8 @@ common jobs are `.claude/skills/add-api-module/SKILL.md` and `.claude/skills/cre
 - **Settings**: read secrets and other text with `ConfigService.getString`, since `get` turns digits into
   a number, and on/off settings with `readFlag`. A new variable goes into `.env.example`,
   `.env.test`, `docker-compose.yaml`, `infra/ecs.tf`, the test
-  `api_container` in `infra/tests/environment.tftest.hcl`, and the table in `SPEC.md`.
+  `api_container` in `infra/tests/environment.tftest.hcl`, and the table in `SPEC.md`. A secret goes another way:
+  follow `docs/secrets.md`.
 - `strict` is off here, unlike in the rest of the repo.
 - `src/metadata.ts` is generated for Swagger by the build. Don't edit or commit it.
 

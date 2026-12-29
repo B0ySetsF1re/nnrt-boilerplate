@@ -79,11 +79,13 @@ an API module, a web page, a migration, tRPC and capacity. They are plain Markdo
 - Never turn on `TYPEORM_DROP_SCHEMA` outside local development and tests.
 - Never edit `apps/api/src/database/sample-admin`, or a migration that has been deployed.
 - Never return, log or copy a password hash. It stays inside the API.
+- Never put a real secret into a file that git tracks, `.env.example` and `.env.test` included.
 - Never change an assertion in `apps/api/test/parity` just to make it pass: it records what clients rely on.
 
 ## Where to look
 
 - `docs/infrastructure.md`: how the AWS side is built and behaves
 - `docs/aws-setup.md`: from an empty AWS account to a running site
+- `docs/secrets.md`: where secrets are, and adding one
 - `docs/new-project.md`: what to change after copying this repo, and the switch to migrations
 - `docs/trpc.md`: adding tRPC, which isn't installed

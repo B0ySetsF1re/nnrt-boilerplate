@@ -4,9 +4,12 @@ import { SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module.js';
 import { configureApp, createAdapter } from './app.setup.js';
-import { ConfigService, readFlag } from './config/index.js';
+import { ConfigService, readAppSecrets, readFlag } from './config/index.js';
 
 const config = new ConfigService();
+// Now, not at the first request that needs one.
+readAppSecrets(process.env);
+
 const app = await NestFactory.create<NestNodeApplication>(AppModule, createAdapter(config));
 
 if (readFlag(config, 'SWAGGER_MODULE')) {

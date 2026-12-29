@@ -129,6 +129,11 @@ variable "app_secret_names" {
   description = "The names in app_secrets, which may be known."
   type        = set(string)
   default     = []
+
+  validation {
+    condition     = length(setintersection(var.app_secret_names, ["TYPEORM_PASSWORD", "PASSPORT_SECRET"])) == 0
+    error_message = "Terraform makes TYPEORM_PASSWORD and PASSPORT_SECRET itself."
+  }
 }
 
 variable "app_secrets_version" {

@@ -35,8 +35,9 @@ database, bucket, secrets and image repositories. The differences are in `infra/
   versions install themselves.
 - **Uploads** are in a private bucket and are served by the API. There are no older versions of a file: what is
   deleted is gone.
-- **Secrets**, the database password and the key for the tokens, are made by Terraform and kept in Parameter
-  Store under `/<project>/<environment>/`. They aren't in Terraform's state.
+- **Secrets** are in Secrets Manager, under `<project>/<environment>/`. Terraform makes the database password and the
+  key for the tokens, and copies the project's own ones from GitHub: see [secrets.md](secrets.md). They aren't in
+  Terraform's state.
 - **Logs** are in CloudWatch for 14 days, in `/<project>/<environment>/api` and `/<project>/<environment>/web`.
 - **Terraform's state** is in the bucket that `infra/bootstrap` made, one file per environment.
 

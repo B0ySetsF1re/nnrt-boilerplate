@@ -250,6 +250,19 @@ jobs:
           terraform_version: ${{ steps.versions.outputs.terraform }}
           terraform_wrapper: false
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .mise.toml
+          cache: 'npm'
+
+      # Before the sign-in to AWS, which this code doesn't need.
+      - name: Build the check of the secrets
+        run: |
+          npm ci --ignore-scripts
+          npm run build:contracts
+          npm run build -w @repo/api
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
@@ -261,8 +274,11 @@ jobs:
       # exec: so that cancelling the run reaches the script, which lets Terraform end properly.
       - name: Deploy
         id: deploy
-        run: exec scripts/infra.sh deploy "$ENVIRONMENT"
+        run: |
+          source scripts/app-secrets.sh
+          exec scripts/infra.sh deploy "$ENVIRONMENT"
         env:
+          # The project's own secrets go here, a line for each one: see docs/secrets.md.
           ENVIRONMENT: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
           TF_VAR_project: ${{ vars.PROJECT_NAME }}
