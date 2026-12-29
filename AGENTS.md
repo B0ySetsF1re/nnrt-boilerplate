@@ -30,6 +30,8 @@ Run them in the repository root, with Node 26. If `node -v` shows another versio
 - `scripts/smoke.sh`: builds both images and runs them together. Needs Docker
 - One test file: `npm test -w @repo/api -- src/modules/users/users.service.spec.ts`. After a change in
   `packages/contracts`, run `npm run build:contracts` first
+- API unit tests print logs only when they fail. To see all of them:
+  `npm test -w @repo/api -- --silent=false`
 
 If port 5432 is taken, set both `POSTGRES_PORT` and `TYPEORM_PORT` to a free one for all of these, for
 example `export POSTGRES_PORT=55432 TYPEORM_PORT=55432`.

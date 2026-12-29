@@ -10,5 +10,7 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     globalSetup: ['test/setup/global.ts'],
     setupFiles: ['test/setup/worker.ts'],
+    // Many tests provoke errors that the API logs. Only a test that fails shows its log.
+    silent: 'passed-only',
   },
 });

@@ -38,5 +38,6 @@ common jobs are `.claude/skills/add-api-module/SKILL.md` and `.claude/skills/cre
 
 - Unit tests sit next to the code as `*.spec.ts` and use a real Postgres. Each Vitest worker has its own
   database and upload folder.
+- Unit tests that pass print no log, one that fails prints its own. To see all of it, add `--silent=false`.
 - `test/*.e2e-spec.ts` run against the built API. `test/parity` records what clients rely on.
 - Tests build their tables from the entities, also after the project has switched to migrations.
