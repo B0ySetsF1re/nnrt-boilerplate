@@ -15,6 +15,5 @@ CHANGELOG.md
 # Approved spec and plan, kept as written
 /docs/superpowers
 
-# The old app's sources, not yet moved into apps/api
-/src
-/test
+# Written by the Swagger plugin during the build
+/apps/api/src/metadata.ts

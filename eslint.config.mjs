@@ -4,8 +4,13 @@ import prettier from 'eslint-config-prettier/flat';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  // `src` and `test` are the old app's sources, not yet moved into apps/api.
-  globalIgnores(['**/dist/**', '**/.next/**', '**/next-env.d.ts', 'src/**', 'test/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/.next/**',
+    '**/next-env.d.ts',
+    // Written by the Swagger plugin during the build.
+    'apps/api/src/metadata.ts',
+  ]),
   {
     files: ['apps/web/**/*.{js,jsx,mjs,ts,tsx}'],
     extends: [nextVitals],

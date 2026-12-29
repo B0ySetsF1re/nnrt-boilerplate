@@ -22,13 +22,13 @@
   "scripts": {
     "build:contracts": "npm run build -w @repo/contracts",
     "dev": "docker compose up -d --wait postgres && npm run build:contracts && concurrently --kill-others-on-fail --names api,web,check \"npm run dev -w @repo/api\" \"npm run dev -w @repo/web\" \"node scripts/wait-for-api.mjs\"",
-    "build": "npm run build:contracts && npm run build --workspaces --if-present",
+    "build": "npm run build:contracts && npm run build -w apps --if-present",
     "lint": "eslint . && npm run lint --workspaces --if-present",
     "format": "prettier --write . && npm run format --workspaces --if-present",
     "format:check": "prettier --check . && npm run format:check --workspaces --if-present",
-    "typecheck": "npm run build:contracts && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build:contracts && npm run typecheck -w apps --if-present",
     "test": "npm run build:contracts && npm run test --workspaces --if-present",
-    "test:e2e": "npm run build:contracts && npm run test:e2e --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
     "prepare": "husky"
   },
   "lint-staged": {

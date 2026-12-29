@@ -6,7 +6,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# Always, or an older build could be checked instead of the current entities and migrations.
+# Always, or an older build could be checked instead of the current entities, enums and migrations.
+npm run build -w @repo/contracts
 npm run build
 
 data_source=dist/database/data-source.js

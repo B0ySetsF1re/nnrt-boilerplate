@@ -8,7 +8,7 @@
     "start": "NODE_ENV=${NODE_ENV:-production} node dist/main.js",
     "dev": "test -f src/metadata.ts || nest build; NODE_ENV=development nest start --watch",
     "test": "NODE_ENV=test vitest run",
-    "test:e2e": "npm run build && NODE_ENV=test vitest run --config vitest.config.e2e.ts",
+    "test:e2e": "npm run build -w @repo/contracts && npm run build && NODE_ENV=test vitest run --config vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit",
     "migration:generate": "NODE_ENV=${NODE_ENV:-development} typeorm migration:generate -d dist/database/data-source.js",
     "migration:run": "NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
