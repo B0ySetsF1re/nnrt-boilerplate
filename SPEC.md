@@ -137,8 +137,8 @@ unique), `password` (hash), `ppid` (a hash that ties tokens to the password; nev
 `updatedAt`.
 
 **`files`:** `id` (uuid), `ownerId` (deleted with the user), `title` (the original name), `filename` (the
-random one), `fileSize`, `mimetype`, `encoding`, `extname`, `createdAt`, `updatedAt`. No answer has the
-download address, `<CDN>/<id>`, although `FileDto` in the contracts names it as `src`. Only a user's `cover` is one.
+random one), `fileSize`, `mimetype`, `encoding`, `extname`, `createdAt`, `updatedAt`. No answer about a file has
+its download address, `<CDN>/<id>`. Only a user's `cover` is one.
 
 A user has many files. One of them is shown as `cover`, see [Oddities](#oddities).
 

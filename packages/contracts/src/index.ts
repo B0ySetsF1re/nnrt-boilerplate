@@ -37,9 +37,11 @@ export interface ApiSuccess<T> {
 }
 
 export interface ApiError {
-  error?: string;
+  /** An object with the failed checks when `/status` answers 503. */
+  error?: string | Record<string, { status: string }>;
   statusCode: number;
-  message: string[];
+  /** A text for an unexpected error and for an upload that isn't multipart, and else a list. */
+  message: string | (string | null)[];
 }
 
 export interface Paginated<T> {
@@ -47,25 +49,29 @@ export interface Paginated<T> {
   total: number;
 }
 
+/** Whole, as in lists and reads. `select` leaves out the rest, and a DELETE answers without `id`. */
 export interface FileDto {
   id: string;
-  src: string;
   title: string;
   filename: string;
   fileSize: string;
   mimetype: string;
   encoding: string;
   extname: string;
+  /** Only in the answer to the upload. */
+  owner?: Pick<UserDto, 'id' | 'role'>;
   createdAt: string;
   updatedAt: string;
 }
 
+/** Whole, as in lists and reads. `select` leaves out the rest, and a DELETE answers without `id`. */
 export interface UserDto {
   id: string;
   role: UserRoleEnum;
   firstName: string;
   lastName: string;
   email: string;
+  /** The address of an image. Missing with `select` or `eager=false`, and in the answer to a DELETE. */
   cover?: string | null;
   createdAt: string;
   updatedAt: string;
