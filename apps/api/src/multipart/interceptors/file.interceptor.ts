@@ -50,9 +50,9 @@ export class FileInterceptor implements NestInterceptor {
       limits: options.limits,
       defParamCharset: 'utf8',
       fileFilter: (_request, { fieldname }, callback) => {
-        // class-transformer leaves these names out without an error, so nobody would ever learn of
-        // the stored file.
-        const refused = ['__proto__', 'constructor'].includes(fieldname);
+        // class-transformer leaves out names that every object has, such as `toString`, without an
+        // error, so nobody would ever learn of the stored file.
+        const refused = fieldname in Object.prototype;
         callback(refused ? new BadRequestException('Invalid field name') : null, !refused);
       },
     }))();

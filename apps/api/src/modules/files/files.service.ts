@@ -92,7 +92,13 @@ export class FilesService {
   ): Promise<PaginationFilesDto> {
     // Checked first, since the getters can't cope with every name.
     const order = this.orderOf(options);
-    const qb = this.find({ ...instanceToPlain(options), order });
+    const query: QueryOptions = { ...instanceToPlain(options), order };
+    // Whole pages: with `take` and `skip` rounded separately, files would be repeated or left out.
+    if (options?.take) {
+      query.take = Math.round(options.take);
+      query.skip = query.take * (options.page - 1);
+    }
+    const qb = this.find(query);
     if (options?.where) qb.andWhere(options.where);
     if (owner) qb.andWhere({ owner: { id: owner.id } });
     try {

@@ -102,6 +102,17 @@ describe('/files', () => {
     });
   });
 
+  // class-transformer leaves these names out without an error.
+  it.each(Object.getOwnPropertyNames(Object.prototype))(
+    'should refuse a second file in the field %s and store nothing',
+    async (name) => {
+      const before = stored();
+      const form = formOf(['file', image('abc'), 'a.png'], [name, image('abc'), 'b.png']);
+      expect(await post(form)).toEqual(badRequest('Invalid field name'));
+      expect(stored()).toEqual(before);
+    },
+  );
+
   it('should store and delete the file with its row', async () => {
     const { id, filename } = await upload('abc');
     const path = config.getDest('STORE_DEST', filename);
@@ -146,6 +157,21 @@ describe('/files', () => {
         status: 200,
         body: { data: { result: [{ title: 'c.png' }, { title: 'b.png' }], total: 3 } },
       });
+    });
+
+    // Postgres would round such a limit: 1.5 to 2.
+    it.each([1.4, 1.5, 2.5])('should put each file on one page with take=%s', async (take) => {
+      const uploaded = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png'];
+      for (const title of uploaded) await upload('abc', title);
+
+      const titles: string[] = [];
+      for (const page of [1, 2, 3, 4, 5]) {
+        const { body } = await send(`?take=${take}&page=${page}`);
+        expect(body.data.total).toBe(5);
+        titles.push(...body.data.result.map(({ title }) => title));
+      }
+
+      expect(titles).toEqual(uploaded);
     });
 
     it.each(['asc', 'desc'])('should answer 400 for an unknown column in %s', async (name) => {
