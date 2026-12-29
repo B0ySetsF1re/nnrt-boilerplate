@@ -67,9 +67,15 @@ export class FileInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<UploadRequest>();
     if (!request.is('multipart/*')) throw notMultipart();
 
-    return this.multer.intercept(context, {
-      handle: () => defer(() => this.fillBody(request)).pipe(mergeMap(() => next.handle())),
-    });
+    try {
+      return await this.multer.intercept(context, {
+        handle: () => defer(() => this.fillBody(request)).pipe(mergeMap(() => next.handle())),
+      });
+    } catch (error) {
+      // Nobody hears the answer, but Nest logs any other kind of error as the server's.
+      if (this.engine.isAbandoned(request, error)) throw new BadRequestException('Request aborted');
+      throw error;
+    }
   }
 
   /** The last file of a field wins. The ones before it are removed. */

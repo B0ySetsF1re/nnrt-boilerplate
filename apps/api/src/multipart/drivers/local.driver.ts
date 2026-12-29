@@ -4,13 +4,14 @@ import { dirname, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { ErrorTypeEnum } from '@repo/contracts';
 
 import type { StorageDriver } from './storage-driver.js';
 
 /** Keeps files in one folder on disk. */
 export class LocalDriver implements StorageDriver {
+  private readonly logger = new Logger(LocalDriver.name);
   private readonly destination: string;
 
   constructor(destination: string) {
@@ -25,7 +26,9 @@ export class LocalDriver implements StorageDriver {
     try {
       await pipeline(body, handle.createWriteStream());
     } catch (error) {
-      await rm(path, { force: true });
+      await rm(path, { force: true }).catch((cause) =>
+        this.logger.error(`Could not remove ${key}: ${cause}`),
+      );
       throw error;
     }
   }

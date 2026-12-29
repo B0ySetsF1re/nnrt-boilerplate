@@ -5,6 +5,7 @@ import { ConfigService } from '../config/index.js';
 
 import { MULTIPART_MODULE_OPTIONS, MULTIPART_MODULE } from './multipart.constants.js';
 import { STORAGE_DRIVER, createStorageDriver } from './drivers/index.js';
+import { DEFAULT_STORAGE_LIMITS, STORAGE_LIMITS } from './storage-limits.js';
 import { StorageService } from './storage.service.js';
 import type {
   MultipartModuleAsyncOptions,
@@ -29,7 +30,12 @@ export class MultipartModule {
       providers: [
         { provide: MULTIPART_MODULE_OPTIONS, useValue: options },
         { provide: MULTIPART_MODULE, useValue: randomStringGenerator() },
-        { provide: STORAGE_DRIVER, useFactory: createStorageDriver, inject: [ConfigService] },
+        { provide: STORAGE_LIMITS, useValue: DEFAULT_STORAGE_LIMITS },
+        {
+          provide: STORAGE_DRIVER,
+          useFactory: createStorageDriver,
+          inject: [ConfigService, STORAGE_LIMITS],
+        },
         { provide: StorageService, useClass: StorageService },
       ],
       exports: [MULTIPART_MODULE, MULTIPART_MODULE_OPTIONS, StorageService],
@@ -47,7 +53,12 @@ export class MultipartModule {
       providers: [
         ...this.createAsyncProviders(options),
         { provide: MULTIPART_MODULE, useValue: randomStringGenerator() },
-        { provide: STORAGE_DRIVER, useFactory: createStorageDriver, inject: [ConfigService] },
+        { provide: STORAGE_LIMITS, useValue: DEFAULT_STORAGE_LIMITS },
+        {
+          provide: STORAGE_DRIVER,
+          useFactory: createStorageDriver,
+          inject: [ConfigService, STORAGE_LIMITS],
+        },
         { provide: StorageService, useClass: StorageService },
       ],
       exports: [MULTIPART_MODULE, MULTIPART_MODULE_OPTIONS, StorageService],

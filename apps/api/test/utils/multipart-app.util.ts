@@ -1,6 +1,8 @@
 import { readdirSync, rmSync } from 'node:fs';
+import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 
 import {
   Body,
@@ -23,10 +25,13 @@ import { vi } from 'vitest';
 import { configureApp, createAdapter } from '../../src/app.setup.js';
 import { ConfigModule, ConfigService } from '../../src/config/index.js';
 import {
+  DEFAULT_STORAGE_LIMITS,
   MultipartModule,
+  STORAGE_LIMITS,
   StorageService,
   UploadedFile,
   UseMultipartInterceptor,
+  type StorageLimits,
 } from '../../src/multipart/index.js';
 
 import type { FakeS3 } from './fake-s3.util.js';
@@ -78,11 +83,17 @@ export interface MultipartApp {
   /** The names of the stored files. */
   readonly stored: () => string[];
   readonly clear: () => void;
+  /** How many clients are connected. */
+  readonly clients: () => Promise<number>;
   readonly close: () => Promise<void>;
 }
 
 /** An app with an upload route and a download route, configured like the real one. */
-export async function startMultipartApp(driver: string, s3: FakeS3): Promise<MultipartApp> {
+export async function startMultipartApp(
+  driver: string,
+  s3: FakeS3,
+  limits: Partial<StorageLimits> = {},
+): Promise<MultipartApp> {
   vi.stubEnv('STORE_DRIVER', driver);
   if (driver === 's3') {
     vi.stubEnv('S3_BUCKET', s3.bucket);
@@ -106,21 +117,28 @@ export async function startMultipartApp(driver: string, s3: FakeS3): Promise<Mul
       }),
     ],
     controllers: [UploadsController],
-  }).compile();
+  })
+    .overrideProvider(STORAGE_LIMITS)
+    .useValue({ ...DEFAULT_STORAGE_LIMITS, ...limits })
+    .compile();
   const app = module.createNestApplication<NestNodeApplication>(createAdapter(config), {
     logger: false,
   });
   await configureApp(app).listen(0, '127.0.0.1');
 
+  const server: Server = app.getHttpServer();
   const stored = () => (driver === 's3' ? [...s3.objects.keys()] : readdirSync(destination));
   return {
-    origin: `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/v1`,
+    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`,
     stored,
     clear: () => {
       if (driver === 's3') s3.objects.clear();
       else for (const name of stored()) rmSync(join(destination, name));
     },
+    clients: () => promisify(server.getConnections.bind(server))(),
     close: async () => {
+      // Clients that a test left waiting would keep it open.
+      server.closeAllConnections();
       await app.close();
       vi.unstubAllEnvs();
     },

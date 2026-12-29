@@ -2,13 +2,16 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { get } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 
+import { Logger } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeS3, startMultipartApp, type MultipartApp } from '../../test/utils/index.js';
 import { ConfigService } from '../config/index.js';
 
 const s3 = new FakeS3();
+const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
 beforeAll(() => s3.start());
 afterAll(() => s3.stop());
@@ -27,7 +30,10 @@ describe.each(['local', 's3'])('downloads: %s', (driver) => {
   beforeAll(async () => {
     app = await startMultipartApp(driver, s3);
   });
-  beforeEach(() => s3.reset());
+  beforeEach(() => {
+    s3.reset();
+    errors.mockClear();
+  });
   afterAll(() => app.close());
 
   it('should send the file with its type', async () => {
@@ -78,6 +84,7 @@ describe.each(['local', 's3'])('downloads: %s', (driver) => {
 
     await vi.waitFor(() => expect(held()).toBeLessThanOrEqual(before));
     expect((await (await fetch(url('large'))).arrayBuffer()).byteLength).toBe(40_000_000);
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 
@@ -89,6 +96,7 @@ describe('downloads: s3 out of order', () => {
   });
   beforeEach(() => {
     s3.reset();
+    errors.mockClear();
     s3.objects.set('image', { body: randomBytes(1_000_000), type: 'image/png' });
   });
   afterAll(() => app.close());
@@ -105,6 +113,7 @@ describe('downloads: s3 out of order', () => {
     await expect(
       fetch(`${app.origin}/uploads/image`).then((response) => response.arrayBuffer()),
     ).rejects.toThrow();
+    expect(errors).toHaveBeenCalledOnce();
 
     s3.sendBody = (response, body) => response.end(body);
     const { byteLength } = await (await fetch(`${app.origin}/uploads/image`)).arrayBuffer();
@@ -123,5 +132,18 @@ describe('downloads: s3 out of order', () => {
     answer();
 
     await vi.waitFor(() => expect(s3.answering).toBe(0));
+  });
+
+  it.each(['', '?width=10'])('should not wait for S3 once the client left%s', async (query) => {
+    s3.sendBody = (response) => response.flushHeaders();
+    const download = get(`${app.origin}/uploads/image${query}`).on('error', () => undefined);
+    await vi.waitFor(() => expect(s3.requests).toEqual(['GET image']));
+    // Until the API has the headers and waits for the first byte.
+    await sleep(50);
+
+    download.destroy();
+
+    await vi.waitFor(() => expect(s3.answering).toBe(0));
+    expect(errors).not.toHaveBeenCalled();
   });
 });

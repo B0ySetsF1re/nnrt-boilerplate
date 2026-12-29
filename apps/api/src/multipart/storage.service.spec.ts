@@ -19,6 +19,7 @@ import { ConfigModule, ConfigService } from '../config/index.js';
 
 import { STORAGE_DRIVER, createStorageDriver, type StorageDriver } from './drivers/index.js';
 import { S3Driver } from './drivers/s3.driver.js';
+import { DEFAULT_STORAGE_LIMITS, STORAGE_LIMITS } from './storage-limits.js';
 import { StorageService } from './storage.service.js';
 import { UploadedFile } from './dto/index.js';
 
@@ -36,7 +37,11 @@ afterAll(() => s3.stop());
 const createService = async (driver: StorageDriver): Promise<StorageService> => {
   const module: TestingModule = await Test.createTestingModule({
     imports: [ConfigModule],
-    providers: [StorageService, { provide: STORAGE_DRIVER, useValue: driver }],
+    providers: [
+      StorageService,
+      { provide: STORAGE_DRIVER, useValue: driver },
+      { provide: STORAGE_LIMITS, useValue: DEFAULT_STORAGE_LIMITS },
+    ],
   }).compile();
   return module.get<StorageService>(StorageService);
 };
@@ -50,8 +55,16 @@ const truncatedFile = (size: number): stream.Readable & { truncated?: boolean } 
 };
 
 describe.each([
-  ['local', () => createStorageDriver(configService), () => fs.readdirSync(destination)],
-  ['s3', async () => new S3Driver(s3.client, s3.bucket), () => [...s3.objects.keys()]],
+  [
+    'local',
+    () => createStorageDriver(configService, DEFAULT_STORAGE_LIMITS),
+    () => fs.readdirSync(destination),
+  ],
+  [
+    's3',
+    async () => new S3Driver(s3.bucket, DEFAULT_STORAGE_LIMITS, s3.config),
+    () => [...s3.objects.keys()],
+  ],
 ])('StorageService createOne: %s', (_name, createDriver, stored) => {
   let service: StorageService;
 
@@ -117,7 +130,7 @@ describe('StorageService', () => {
   let service: StorageService;
 
   beforeEach(async () => {
-    driver = await createStorageDriver(configService);
+    driver = await createStorageDriver(configService, DEFAULT_STORAGE_LIMITS);
     service = await createService(driver);
   });
 

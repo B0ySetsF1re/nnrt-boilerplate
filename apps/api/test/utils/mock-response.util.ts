@@ -19,6 +19,8 @@ export function createRepMock(mimetype?: string): NodeResponse & { readonly body
         return this;
       },
     },
+    // There is no connection that could stall.
+    setTimeout: { value: () => response },
     body: { get: () => Buffer.concat(chunks) },
   }) as any;
 }

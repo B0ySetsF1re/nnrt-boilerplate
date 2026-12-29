@@ -18,6 +18,7 @@ import { ConfigService } from '../config/index.js';
 import { STORAGE_DRIVER, type StorageDriver } from './drivers/index.js';
 import type { IncomingFile } from './interfaces/index.js';
 import { UploadedFile } from './dto/index.js';
+import { STORAGE_LIMITS, type StorageLimits } from './storage-limits.js';
 
 /**
  * [description]
@@ -33,10 +34,12 @@ export class StorageService {
    * [description]
    * @param configService [description]
    * @param driver        [description]
+   * @param limits        [description]
    */
   constructor(
     configService: ConfigService,
     @Inject(STORAGE_DRIVER) private readonly driver: StorageDriver,
+    @Inject(STORAGE_LIMITS) private readonly limits: StorageLimits,
   ) {
     this.allowedTypes = configService.get('STORE_MIME_TYPE');
   }
@@ -83,8 +86,8 @@ export class StorageService {
   }
 
   /**
-   * Sends the file. Until its first bytes are ready the response is left alone, so that an error
-   * can still be answered
+   * Sends the file. The response is left alone until there is something to send, so that an error
+   * before that can still be answered
    * @param res     [description]
    * @param file    [description]
    * @param resize  [description]
@@ -95,25 +98,37 @@ export class StorageService {
     resize?: ResizeOptions,
   ): Promise<void> {
     const source = await this.driver.read(file.filename);
+    // An open file that is only garbage collected ends the process.
+    res.once('close', () => source.destroy());
+
+    let sourceError: Error;
     try {
-      let body: Readable | Buffer[] = source;
+      const chunks = chunksOf(source, this.limits.idleMs, (error) => {
+        if (!res.destroyed) sourceError = error;
+      });
+      let body: AsyncIterable<Buffer> | Buffer[];
       if (resize?.height || resize?.width) {
         const image = sharp().resize({
           ...resize,
           withoutEnlargement: true,
           fastShrinkOnLoad: true,
         });
-        body = [await pipeline(source, image, buffer)];
+        body = [await pipeline(chunks, image, buffer)];
+      } else {
+        body = startingWith(await chunks.next(), chunks);
       }
 
-      // The client may leave at any time. Not an error, and there is nobody to answer.
       if (res.destroyed) return;
       res.type(file.mimetype);
-      await pipeline(body, res).catch((error) => {
-        if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+      // Nothing was sent for a while. That is the client's doing only if something is waiting.
+      res.setTimeout(this.limits.idleMs, () => {
+        if (res.writableLength > 0) res.destroy();
       });
+      await pipeline(body, res);
+    } catch (error) {
+      // Otherwise the client left. Not an error, and there is nobody to answer.
+      if (sourceError || !res.destroyed) throw sourceError ?? error;
     } finally {
-      // An open file that is only garbage collected ends the process.
       source.destroy();
     }
   }
@@ -125,4 +140,34 @@ export class StorageService {
   public async deleteOne(filename: string): Promise<void> {
     await this.driver.remove(filename);
   }
+}
+
+/** Fails when the source is asked for more and sends nothing for `idleMs`. */
+async function* chunksOf(
+  source: Readable,
+  idleMs: number,
+  onError: (error: Error) => void,
+): AsyncGenerator<Buffer, void> {
+  const giveUp = () => source.destroy(new Error(`The store sent nothing for ${idleMs} ms`));
+  let timer = setTimeout(giveUp, idleMs);
+  try {
+    for await (const chunk of source) {
+      clearTimeout(timer);
+      yield chunk;
+      timer = setTimeout(giveUp, idleMs);
+    }
+  } catch (error) {
+    onError(error);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function* startingWith(
+  first: IteratorResult<Buffer, void>,
+  rest: AsyncGenerator<Buffer, void>,
+): AsyncGenerator<Buffer, void> {
+  if (first.done === false) yield first.value;
+  yield* rest;
 }

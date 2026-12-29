@@ -1,14 +1,18 @@
 import type { Readable } from 'node:stream';
 
 import {
+  AbortMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
-  type S3Client,
+  S3Client,
+  type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { ErrorTypeEnum } from '@repo/contracts';
+
+import type { StorageLimits } from '../storage-limits.js';
 
 import type { StorageDriver } from './storage-driver.js';
 
@@ -18,26 +22,53 @@ import type { StorageDriver } from './storage-driver.js';
  * answers 403 instead of 404 for a missing file.
  */
 export class S3Driver implements StorageDriver {
+  private readonly logger = new Logger(S3Driver.name);
+  private readonly client: S3Client;
+  /**
+   * Without a limit on silence, since S3 is silent too while the client of a download is slow.
+   * StorageService sets the limits for those. Also keeps downloads from using up the connections
+   * that everything else needs.
+   */
+  private readonly downloads: S3Client;
+
   constructor(
-    private readonly client: S3Client,
     private readonly bucket: string,
-  ) {}
+    private readonly limits: StorageLimits,
+    config: S3ClientConfig = {},
+  ) {
+    const agent = { maxSockets: limits.connections };
+    const shared = { connectionTimeout: limits.connectMs, httpAgent: agent, httpsAgent: agent };
+    this.client = new S3Client({
+      ...config,
+      requestHandler: { ...shared, socketTimeout: limits.idleMs },
+    });
+    this.downloads = new S3Client({ ...config, requestHandler: { ...shared, socketTimeout: 0 } });
+  }
 
   public async write(key: string, body: Readable, contentType: string): Promise<void> {
     const params = { ...this.object(key), Body: body, ContentType: contentType };
+    // Its own clean-up would replace the error if it failed too.
+    const upload = new Upload({ client: this.client, params, leavePartsOnError: true });
     try {
-      await new Upload({ client: this.client, params }).done();
+      await upload.done();
     } catch (error) {
+      const UploadId = upload['uploadId'];
+      if (UploadId) {
+        await this.cleanUp(new AbortMultipartUploadCommand({ ...this.object(key), UploadId }));
+      }
       // S3 may have stored the file although its answer got lost. Not so when the body failed,
       // since S3 never had all of it.
-      if (!body.errored) await this.delete(key).catch(() => undefined);
+      if (!body.errored) await this.cleanUp(new DeleteObjectCommand(this.object(key)));
       throw error;
     }
   }
 
   public async read(key: string): Promise<Readable> {
     try {
-      const { Body } = await this.client.send(new GetObjectCommand(this.object(key)));
+      const command = new GetObjectCommand(this.object(key));
+      const { Body } = await this.answerWithin(this.limits.idleMs, (options) =>
+        this.downloads.send(command, options),
+      );
       return Body as Readable;
     } catch (error) {
       // By name, since a missing bucket is a 404 too.
@@ -56,7 +87,8 @@ export class S3Driver implements StorageDriver {
 
   private async exists(key: string): Promise<boolean> {
     try {
-      await this.client.send(new HeadObjectCommand(this.object(key)));
+      const command = new HeadObjectCommand(this.object(key));
+      await this.answerWithin(this.limits.idleMs, (options) => this.client.send(command, options));
       return true;
     } catch (error) {
       if (error.name === 'NotFound') return false;
@@ -65,7 +97,38 @@ export class S3Driver implements StorageDriver {
   }
 
   private async delete(key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand(this.object(key)));
+    const command = new DeleteObjectCommand(this.object(key));
+    await this.answerWithin(this.limits.idleMs, (options) => this.client.send(command, options));
+  }
+
+  /** Never fails, and not for long: the caller is waiting to hear why the upload failed. */
+  private async cleanUp(command: AbortMultipartUploadCommand | DeleteObjectCommand): Promise<void> {
+    try {
+      await this.answerWithin(this.limits.connectMs, (options) =>
+        this.client.send(command as DeleteObjectCommand, options),
+      );
+    } catch (error) {
+      this.logger.error(`Could not remove ${command.input.Key}: ${error}`);
+    }
+  }
+
+  /**
+   * Counts retries and the text of an error, which the client's own limits don't. A body that is
+   * handed on is not limited.
+   */
+  private async answerWithin<T>(
+    ms: number,
+    send: (options: { abortSignal: AbortSignal }) => Promise<T>,
+  ): Promise<T> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), ms);
+    try {
+      return await send({ abortSignal: deadline.signal });
+    } catch (error) {
+      throw deadline.signal.aborted ? new Error(`S3 did not answer within ${ms} ms`) : error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private object(key: string) {

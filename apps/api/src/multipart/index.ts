@@ -1,4 +1,5 @@
 export * from './multipart.module.js';
+export * from './storage-limits.js';
 export * from './storage.service.js';
 
 export * from './interceptors/index.js';

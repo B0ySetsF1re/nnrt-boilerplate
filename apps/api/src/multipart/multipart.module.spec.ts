@@ -15,7 +15,7 @@ describe('MultipartModule', () => {
     it('should provide an options', () => {
       const options: any = { test: 'test' };
       const dynamicModule = MultipartModule.register(options);
-      defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 4);
+      defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 5);
       expect(dynamicModule.providers).toContainEqual({
         provide: MULTIPART_MODULE_OPTIONS,
         useValue: options,
@@ -24,7 +24,7 @@ describe('MultipartModule', () => {
 
     it('should provide without options', () => {
       const dynamicModule = MultipartModule.register();
-      defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 4);
+      defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 5);
       expect(dynamicModule.providers).toContainEqual({
         provide: MULTIPART_MODULE_OPTIONS,
         useValue: {},
@@ -38,7 +38,7 @@ describe('MultipartModule', () => {
         const options: any = {};
         const asyncOptions = { useFactory: () => options };
         const dynamicModule = MultipartModule.registerAsync(asyncOptions);
-        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 4);
+        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 5);
         expect(dynamicModule.providers).toContainEqual({
           provide: MULTIPART_MODULE_OPTIONS,
           useFactory: asyncOptions.useFactory,
@@ -51,7 +51,7 @@ describe('MultipartModule', () => {
       it('should provide an options', () => {
         const asyncOptions: any = { useExisting: Object };
         const dynamicModule = MultipartModule.registerAsync(asyncOptions);
-        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 4);
+        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 5);
       });
     });
 
@@ -59,7 +59,7 @@ describe('MultipartModule', () => {
       it('should provide an options', () => {
         const asyncOptions: any = { useClass: Object };
         const dynamicModule = MultipartModule.registerAsync(asyncOptions);
-        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 5);
+        defaultExpect(dynamicModule, MULTIPART_MODULE_OPTIONS, 6);
       });
 
       it('provider should call "createMultipartOptions"', async () => {

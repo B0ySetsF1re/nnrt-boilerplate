@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { request } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 
+import { Logger } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeS3, startMultipartApp, type MultipartApp } from '../../../test/utils/index.js';
@@ -11,6 +13,7 @@ import { FileInterceptor } from './file.interceptor.js';
 type Part = [name: string, content: Buffer | string, title?: string, type?: string];
 
 const s3 = new FakeS3();
+const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 const png = Buffer.from('any bytes');
 const LIMIT = 5_000_000;
 
@@ -56,6 +59,7 @@ describe.each(['local', 's3'])('FileInterceptor: %s', (driver) => {
   beforeEach(() => {
     s3.reset();
     app.clear();
+    errors.mockClear();
   });
   afterAll(() => app.close());
 
@@ -233,6 +237,7 @@ describe.each(['local', 's3'])('FileInterceptor: %s', (driver) => {
 
     await nothingStored();
     expect((await post(formOf(['file', png]))).status).toBe(201);
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 
@@ -243,10 +248,56 @@ describe('FileInterceptor: s3 out of order', () => {
     s3.reset();
     app = await startMultipartApp('s3', s3);
   });
+  beforeEach(() => {
+    s3.reset();
+    errors.mockClear();
+  });
   afterAll(() => app.close());
 
+  /** Sends one file and the start of a second, and leaves when told to. */
+  const leavingClient = () => {
+    const head = (name: string) =>
+      `--x\r\nContent-Disposition: form-data; name="${name}"; filename="a.png"\r\n` +
+      'Content-Type: image/png\r\n\r\n';
+    const upload = request(`${app.origin}/uploads/any`, {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+    }).on('error', () => undefined);
+    upload.write(`${head('first')}abc\r\n${head('second')}abc`);
+    return upload;
+  };
+
+  it('should log that S3 refused a file even if the client leaves before the answer', async () => {
+    s3.failure = (name) =>
+      name.startsWith('PUT') ? { status: 403, code: 'AccessDenied' } : undefined;
+    const client = leavingClient();
+    await vi.waitFor(() => expect(s3.requests).toHaveLength(2));
+    await sleep(50);
+
+    client.destroy();
+
+    await vi.waitFor(() => expect(errors).toHaveBeenCalledOnce());
+  });
+
+  it('should log that S3 refused a file even if the client left before', async () => {
+    let answer: () => void;
+    s3.answerPut = (response) => {
+      answer = () => response.writeHead(403).end();
+    };
+    const client = leavingClient();
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    client.destroy();
+    await sleep(50);
+    expect(errors).not.toHaveBeenCalled();
+
+    answer();
+
+    await vi.waitFor(() => expect(errors).toHaveBeenCalledOnce());
+  });
+
   it('should answer 500 without details when S3 refuses the file', async () => {
-    s3.failure = () => ({ status: 403, code: 'AccessDenied' });
+    s3.failure = (name) =>
+      name.startsWith('PUT') ? { status: 403, code: 'AccessDenied' } : undefined;
 
     const response = await fetch(`${app.origin}/uploads/any`, {
       method: 'POST',
@@ -255,5 +306,6 @@ describe('FileInterceptor: s3 out of order', () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ statusCode: 500, message: 'Internal server error' });
+    expect(errors).toHaveBeenCalledOnce();
   });
 });
