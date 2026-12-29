@@ -166,7 +166,7 @@ The API refuses to start with a dangerous combination, whatever the settings say
 - Tables follow the entities only locally or with `DEPLOY_ENV=dev`.
 - That and migrations can't both be on.
 
-Several containers that start together wait for each other.
+Several containers that start together wait for each other, and say so in the log.
 
 This starter has no migrations, so **production can't be deployed yet**: `CD` stops at "Check migrations".
 [docs/new-project.md](docs/new-project.md#switch-to-migrations) has the switch.

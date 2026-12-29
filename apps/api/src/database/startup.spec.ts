@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { compareSync } from 'bcrypt';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -254,5 +255,56 @@ describe('prepareDatabase', () => {
 
     expect(opened.at(-1).isInitialized).toBe(false);
     await expect(start(testMode())).resolves.toBeInstanceOf(DataSource);
+  });
+
+  describe('logging', () => {
+    const LOCK = 1615673396368;
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('should say that it waits for another app, and go on when that one is done', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const other = await start(NOTHING);
+      expect(log).not.toHaveBeenCalled();
+      const runner = other.createQueryRunner();
+      await runner.query('SELECT pg_advisory_lock($1)', [LOCK]);
+
+      const waiting = start(testMode());
+      await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('Waiting'));
+      expect(await tables(other)).toEqual([]);
+
+      await runner.query('SELECT pg_advisory_unlock($1)', [LOCK]);
+      await runner.release();
+      expect(await tables(await waiting)).toContain('users');
+    });
+
+    it('should report the step that failed, not the cleaning up after it', async () => {
+      class Broken1700000000000 {
+        async up(runner: any) {
+          // Ends the connection that has the lock, so giving it back fails too.
+          await runner.query(`SELECT pg_terminate_backend(pid) FROM pg_locks
+            WHERE locktype = 'advisory' AND granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`);
+          throw new Error('broken migration');
+        }
+        async down() {}
+      }
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { destroy } = DataSource.prototype;
+      vi.spyOn(DataSource.prototype, 'destroy').mockImplementationOnce(async function () {
+        await destroy.call(this);
+        throw new Error('cannot close');
+      });
+
+      await expect(
+        start({ ...NOTHING, migrate: true }, { migrations: [Broken1700000000000] }),
+      ).rejects.toThrow('broken migration');
+
+      expect(log.mock.calls).toEqual([
+        [expect.stringMatching(/^Could not free the lock: .+/)],
+        ['Could not close the connection: Error: cannot close'],
+      ]);
+    });
   });
 });

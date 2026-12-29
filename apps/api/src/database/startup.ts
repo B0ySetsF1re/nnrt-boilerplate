@@ -1,4 +1,5 @@
-import type { DataSource } from 'typeorm';
+import { Logger } from '@nestjs/common';
+import type { DataSource, QueryRunner } from 'typeorm';
 
 import { ConfigMode, type ConfigService, readFlag } from '../config/index.js';
 
@@ -14,6 +15,8 @@ export interface DatabaseStartup {
 
 /** Any number works, as long as every instance of the app uses the same one. */
 const STARTUP_LOCK = 1615673396368;
+
+const logger = new Logger('Database');
 
 /**
  * Reads the startup steps, and refuses the ones that could destroy deployed data. Only an exact
@@ -58,21 +61,40 @@ export async function prepareDatabase(
     // The lock belongs to this one connection. The steps below use others from the pool.
     const lock = ds.createQueryRunner();
     try {
-      await lock.query('SELECT pg_advisory_lock($1)', [STARTUP_LOCK]);
+      await takeLock(lock);
       try {
         if (drop) await ds.dropDatabase();
         if (sync) await ds.synchronize();
         if (migrate) await ds.runMigrations();
         if (sampleAdmin) await new SampleAdmin().up(lock);
-      } finally {
-        await lock.query('SELECT pg_advisory_unlock($1)', [STARTUP_LOCK]);
+      } catch (error) {
+        await freeLock(lock).catch(logged('Could not free the lock'));
+        throw error;
       }
+      await freeLock(lock);
     } finally {
       await lock.release();
     }
   } catch (error) {
-    await ds.destroy();
+    await ds.destroy().catch(logged('Could not close the connection'));
     throw error;
   }
   return ds;
+}
+
+/** Says so when it has to wait: a long migration of another instance would look like a hang. */
+async function takeLock(lock: QueryRunner): Promise<void> {
+  const [{ taken }] = await lock.query('SELECT pg_try_advisory_lock($1) AS taken', [STARTUP_LOCK]);
+  if (taken) return;
+  logger.log('Waiting for another instance to finish preparing the database');
+  await lock.query('SELECT pg_advisory_lock($1)', [STARTUP_LOCK]);
+}
+
+async function freeLock(lock: QueryRunner): Promise<void> {
+  await lock.query('SELECT pg_advisory_unlock($1)', [STARTUP_LOCK]);
+}
+
+/** For cleaning up after a failed step: what is thrown must stay the error of that step. */
+function logged(what: string): (error: unknown) => void {
+  return (error) => logger.error(`${what}: ${error}`);
 }
