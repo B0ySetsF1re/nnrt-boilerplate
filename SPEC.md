@@ -45,7 +45,8 @@ Exceptions to that:
 | `/status` when the database is down | 503, `error` is an object that names the failed check                |
 
 **Database down:** every endpoint that needs it answers 503 `SERVICE_UNAVAILABLE`, sign-in and all endpoints
-that need a token included. The cause is logged. A new connection may take 10 seconds.
+that need a token included. The cause is logged. A request waits at most 10 seconds for a connection, also when all are in use. If the database's host
+vanishes without closing the open connections, requests on those can hang longer.
 
 **Validation:** unknown fields in a body or query are refused with 400. Text is converted to the type that
 is expected.

@@ -234,6 +234,7 @@ variables {
   auto_sync           = true
   deletion_protection = false
   secrets_version     = 1
+  app_secret_names    = []
 }
 
 run "tfvars" {
@@ -555,7 +556,7 @@ run "app_secrets" {
   command = plan
 
   variables {
-    app_secrets         = { MAIL_KEY = "mail-value", STRIPE_KEY = "stripe-value" }
+    app_secrets         = "{\"MAIL_KEY\":\"mail-value\",\"STRIPE_KEY\":\"stripe-value\"}"
     app_secret_names    = ["STRIPE_KEY", "MAIL_KEY"]
     app_secrets_version = 42
   }
@@ -614,7 +615,7 @@ run "app_secrets_cannot_replace_the_generated_ones" {
   command = plan
 
   variables {
-    app_secrets      = { TYPEORM_PASSWORD = "any" }
+    app_secrets      = "{\"TYPEORM_PASSWORD\":\"any\"}"
     app_secret_names = ["TYPEORM_PASSWORD"]
   }
 

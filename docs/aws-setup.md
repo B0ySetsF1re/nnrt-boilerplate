@@ -231,4 +231,7 @@ terraform init -reconfigure -backend-config="bucket=<state_bucket>" \
 terraform output
 ```
 
+`plan` and `apply` also ask for `app_secret_names`. **If the project has secrets of its own, use `CD` instead:** `[]` would
+delete them from AWS.
+
 `terraform destroy` takes the environment of the last `init`, whatever settings file you name. Use the workflow.

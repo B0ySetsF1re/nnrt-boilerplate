@@ -112,23 +112,25 @@ variable "secrets_version" {
 # --- The project's own secrets. CD sets all three, see docs/secrets.md ---
 
 variable "app_secrets" {
-  description = "Names and values. Never kept in the state or a plan file."
-  type        = map(string)
-  default     = {}
-  ephemeral   = true
-  sensitive   = true
+  description = "Names and values as JSON. Never kept in the state or a plan file."
+  # Not a map: Terraform would read ${ and %{ in a value from the environment as code.
+  type      = string
+  default   = "{}"
+  ephemeral = true
+  sensitive = true
 
   # Or an apply that forgets the values would replace the stored ones with nothing.
   validation {
-    condition     = toset(keys(var.app_secrets)) == var.app_secret_names
+    # As text, since the names of an empty JSON object are no set of strings.
+    condition     = jsonencode(sort(keys(jsondecode(var.app_secrets)))) == jsonencode(sort(var.app_secret_names))
     error_message = "app_secrets must have a value for each of app_secret_names, and for nothing else."
   }
 }
 
 variable "app_secret_names" {
-  description = "The names in app_secrets, which may be known."
+  description = "The names in app_secrets, which may be known. [] deletes the stored ones."
   type        = set(string)
-  default     = []
+  # No default, or running Terraform by hand would delete them unasked.
 
   validation {
     condition     = length(setintersection(var.app_secret_names, ["TYPEORM_PASSWORD", "PASSPORT_SECRET"])) == 0

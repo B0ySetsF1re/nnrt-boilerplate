@@ -101,7 +101,7 @@ try them once before you need them:
 4. Tell Terraform about the new one, in `infra` with production's state (see
    [aws-setup.md](aws-setup.md#terraform-by-hand)):
    `terraform state rm aws_db_instance.main`, then
-   `terraform import -var-file=envs/prod.tfvars -var image_tag=none aws_db_instance.main <project>-prod`.
+   `terraform import -var-file=envs/prod.tfvars -var image_tag=none -var 'app_secret_names=[]' aws_db_instance.main <project>-prod`.
 5. Set `count` back, add 1 to `secrets_version`, since the restored database has an old password, and run `CD`.
 6. When all is well, delete the old database.
 

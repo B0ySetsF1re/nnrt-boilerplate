@@ -75,7 +75,7 @@ resource "aws_secretsmanager_secret_version" "app" {
   count = length(aws_secretsmanager_secret.app)
 
   secret_id                = aws_secretsmanager_secret.app[0].id
-  secret_string_wo         = jsonencode(var.app_secrets)
+  secret_string_wo         = var.app_secrets
   secret_string_wo_version = var.app_secrets_version
 }
 

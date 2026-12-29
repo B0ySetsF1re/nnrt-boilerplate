@@ -46,7 +46,8 @@ export function readAppSecrets(
 
 /**
  * What Terraform needs. It never keeps the values, so it can't see whether they changed. It
- * compares the version, which it does keep: the start of their hash, too short to find a key with.
+ * compares the version, the start of their hash. That is no secret: whoever sees it can check a
+ * guess, so only values that nobody can guess belong here.
  */
 export function forDeployment(secrets: Record<string, string>): {
   values: Record<string, string>;

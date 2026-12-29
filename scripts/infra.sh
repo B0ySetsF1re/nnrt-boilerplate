@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # infra.sh deploy|destroy dev|prod: what the workflows cd and destroy run, once signed in to AWS.
-# Needs TF_STATE_BUCKET, TF_VAR_project and TF_VAR_region. deploy also needs TF_VAR_image_tag, and
-# prints url=... and paused=true|false to $GITHUB_OUTPUT.
+# Needs TF_STATE_BUCKET, TF_VAR_project and TF_VAR_region. deploy also needs TF_VAR_image_tag
+# and what app-secrets.sh sets, and prints url=... and paused=true|false to $GITHUB_OUTPUT.
 set -euo pipefail
 
 action=$1
@@ -159,8 +159,8 @@ destroy() {
   grep -Eq '^deletion_protection[[:space:]]*=[[:space:]]*false[[:space:]]*(#.*)?$' "$settings" ||
     refuse "infra/$settings doesn't say deletion_protection = false."
 
-  # Terraform wants a value, but uses none of the images.
-  export TF_VAR_image_tag=none
+  # Terraform wants values, but uses none of the images and deletes all secrets.
+  export TF_VAR_image_tag=none TF_VAR_app_secret_names='[]'
   init
   interruptible plan -destroy -var-file="$settings" -out="$plan"
 

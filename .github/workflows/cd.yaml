@@ -256,7 +256,7 @@ jobs:
           node-version-file: .mise.toml
           cache: 'npm'
 
-      # Before the sign-in to AWS, which this code doesn't need.
+      # Before the sign-in to AWS, which the build doesn't need.
       - name: Build the check of the secrets
         run: |
           npm ci --ignore-scripts

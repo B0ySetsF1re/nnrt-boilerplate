@@ -15,6 +15,7 @@ variables {
   auto_sync           = false
   deletion_protection = true
   secrets_version     = 1
+  app_secret_names    = []
 }
 
 run "first_apply_of_prod" {

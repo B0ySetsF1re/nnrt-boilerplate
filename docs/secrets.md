@@ -36,6 +36,9 @@ The starter has none. For a key called `STRIPE_KEY`:
    }
    ```
 
+   Only long random values belong here, as services hand them out. Not a password that someone made up: the version
+   number that Terraform keeps can be used to check guesses.
+
    Every property needs a rule, or it is ignored. With `@IsOptional()` as well, the API also starts without it.
 
 2. In `.github/workflows/cd.yaml`, step "Deploy", add it under `env`:
@@ -50,10 +53,15 @@ The starter has none. For a key called `STRIPE_KEY`:
    key for `dev`: anyone who can push a branch can get at the secrets of that environment.
 5. Run `npm test`. It fails if you forgot step 2 or 3.
 
+Everyone else has to copy the new line from `.env.example` into their own `.env.development` after pulling. Until then,
+their API stops with `STRIPE_KEY is not set`.
+
 Read it in the code with `configService.getString('STRIPE_KEY')`. The first secret makes `<project>/<environment>/app`, which
 costs $0.40 a month per environment.
 
-To remove a secret, undo the same places. With the last one, the secret in AWS is deleted too.
+To remove a secret, undo the same places. With the last one, the secret in AWS is deleted too. It is gone a few minutes
+before the new containers run. An old container that has to restart in that time can't, and neither can an older version
+that you go back to.
 
 ## Replace the generated secrets
 

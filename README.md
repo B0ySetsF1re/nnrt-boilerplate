@@ -26,7 +26,7 @@ Without mise's shell setup, put `mise exec --` in front of the `npm` commands.
 - Sign in as `example@e.mail` with the password `password`. This admin exists only on your machine.
 
 The first start copies `.env.example` to `.env.development` in `apps/api` and `apps/web`. Git ignores the copies: change your
-local settings there.
+local settings there. If the API says after a pull that a setting is missing, copy its line from `.env.example`.
 
 **Every start or reload of the API empties the local database.** Stop with Ctrl+C. Postgres keeps running until
 `docker compose down -v`, which also deletes its data.

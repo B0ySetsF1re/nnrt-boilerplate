@@ -304,6 +304,10 @@ export class NotesService {
 }
 ```
 
+While the database is down, the token guard answers 503 before any of this runs. In a method for an endpoint without the
+guard, add `.catch((error) => { throw databaseFailure(this.logger, error, error); })` to the query, as
+`users.service.ts` does, or it answers 500.
+
 `notes.controller.ts`. For admins only, add `@UseRole(UserRoleEnum.ADMIN)` from `common/decorators` to a method;
 it works only together with the guard:
 
