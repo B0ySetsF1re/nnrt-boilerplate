@@ -1,39 +1,13 @@
-version: '3.5'
 services:
-  #  gateway:
-  #    build:
-  #      context: .
-  #    ports:
-  #      - '8080:8080'
-  #    networks:
-  #      - network
-  #    volumes:
-  #      - 'gateway_data:/app/static'
-  #    depends_on:
-  #      - postgres
-
   postgres:
-    image: mdillon/postgis:11-alpine
+    image: postgres:18-alpine
     ports:
-      - '5432:5432'
-    networks:
-      - network
-    #    volumes:
-    #      - 'postgres_data:/var/lib/postgresql/data'
+      - '${POSTGRES_PORT:-5432}:5432'
     environment:
-      POSTGRES_DB: database
-      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
-      interval: 10s
+      # Over TCP: while the image sets itself up, the server only listens on a socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 2s
       timeout: 5s
-      retries: 5
-
-networks:
-  network:
-    driver: bridge
-
-volumes:
-  gateway_data:
-  postgres_data:
+      retries: 30

@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Off, as in the old code.
+    "strict": false,
+    // Migrations that TypeORM generates import types without `import type`.
+    "verbatimModuleSyntax": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    // Some classes read constructor parameter properties in field initialisers.
+    // Keep in step with .swcrc.
+    "useDefineForClassFields": false,
+    "sourceMap": true,
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["src", "test", "*.ts"]
+}

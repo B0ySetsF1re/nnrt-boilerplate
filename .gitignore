@@ -7,6 +7,7 @@ next-env.d.ts
 
 # Tests
 coverage
+static_test
 
 # Logs
 logs

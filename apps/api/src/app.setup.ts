@@ -1,0 +1,59 @@
+import { ValidationPipe } from '@nestjs/common';
+import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import compression from 'compression';
+import helmet from 'helmet';
+
+import { HttpExceptionFilter } from './common/filters/index.js';
+import { trustProxyHops } from './common/http/trust-proxy.js';
+import { TransformInterceptor } from './common/interceptors/index.js';
+import { ConfigMode, ConfigService } from './config/index.js';
+
+/** The HTTP adapter has to exist before the app, so its settings can't be in `configureApp`. */
+export function createAdapter(config: ConfigService): NodeAdapter {
+  return new NodeAdapter({ trustProxy: trustProxyHops(config.get('TRUST_PROXY_HOPS', 0)) });
+}
+
+/** Everything main.ts applies to the app, shared with tests so they run the same app. */
+export function configureApp(app: NestNodeApplication): NestNodeApplication {
+  const config = app.get(ConfigService);
+
+  app.use(compression());
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      // Would stop pages on other origins from showing downloaded files in <img>.
+      crossOriginResourcePolicy: false,
+    }),
+  );
+  app.setGlobalPrefix(config.get<string>('PREFIX'));
+  app.enableCors({
+    credentials: config.get<boolean>('CORS_CREDENTIALS'),
+    origin: config.get<string[]>('CORS_ORIGIN'),
+  });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: true,
+      whitelist: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+
+  if (config.getMode(ConfigMode.production)) app.enableShutdownHooks();
+  if (config.get('SWAGGER_MODULE')) {
+    const document = new DocumentBuilder()
+      .setTitle('nft-boilerplate API')
+      .setVersion(config.get('APP_VERSION', 'dev'))
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, document));
+  }
+
+  return app;
+}
