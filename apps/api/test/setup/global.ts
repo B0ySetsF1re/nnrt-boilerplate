@@ -15,11 +15,11 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   const query = async (statements: string[]): Promise<void> => {
     const client = new Client({
-      host: config.get<string>('TYPEORM_HOST'),
+      host: config.getString('TYPEORM_HOST'),
       port: config.get<number>('TYPEORM_PORT'),
-      user: config.get<string>('TYPEORM_USERNAME'),
-      password: config.get<string>('TYPEORM_PASSWORD'),
-      database: config.get<string>('TYPEORM_DATABASE'),
+      user: config.getString('TYPEORM_USERNAME'),
+      password: config.getString('TYPEORM_PASSWORD'),
+      database: config.getString('TYPEORM_DATABASE'),
     });
     await client.connect();
     try {

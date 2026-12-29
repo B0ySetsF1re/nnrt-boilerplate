@@ -82,6 +82,22 @@ describe('ConfigService - Methods', () => {
     });
   });
 
+  describe('getString', () => {
+    it.each(['12345678901234567890', '1e5', 'true', 'string'])('should not change %s', (value) => {
+      process.env.MOCK_TEXT = value;
+      expect(service.getString('MOCK_TEXT')).toBe(value);
+    });
+
+    it('should be return type error', () => {
+      process.env.MOCK_EMPTY = '';
+      for (const key of ['MOCK_TYPE_ERROR', 'MOCK_EMPTY']) {
+        expect(() => service.getString(key)).toThrow(
+          new TypeError(`The ${key} cannot be undefined`),
+        );
+      }
+    });
+  });
+
   describe('get', () => {
     it('should be return boolean value', () => {
       expect(service.get('MOCK_BOOLEAN')).toBe(false);

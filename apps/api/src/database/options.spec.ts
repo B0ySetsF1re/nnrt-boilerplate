@@ -37,6 +37,21 @@ describe('dataSourceOptions', () => {
     });
   });
 
+  it('should not change text that looks like a number', () => {
+    const env = {
+      TYPEORM_HOST: '10',
+      TYPEORM_DATABASE: '2026',
+      TYPEORM_USERNAME: '1e5',
+      TYPEORM_PASSWORD: '12345678901234567890',
+    };
+    expect(options(env)).toMatchObject({
+      host: '10',
+      database: '2026',
+      username: '1e5',
+      password: '12345678901234567890',
+    });
+  });
+
   it('should not list the sample admin as a project migration', () => {
     expect(JSON.stringify(options().migrations)).not.toContain('sample-admin');
   });

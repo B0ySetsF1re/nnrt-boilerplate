@@ -31,6 +31,9 @@ export function configureApp(app: NestNodeApplication): NestNodeApplication {
     credentials: config.get<boolean>('CORS_CREDENTIALS'),
     origin: config.get<string[]>('CORS_ORIGIN'),
   });
+  // 1 MiB, as in the old app; the adapter's default is 100 kB. After CORS, so that a browser can
+  // read the error for a refused body.
+  app.useBodyParser('json', { limit: 1048576 });
   app.useGlobalPipes(
     new ValidationPipe({
       forbidNonWhitelisted: true,

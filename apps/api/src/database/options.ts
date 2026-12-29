@@ -14,13 +14,13 @@ import { UserEntity } from '../modules/users/entities/index.js';
 export function dataSourceOptions(config: ConfigService): DataSourceOptions {
   return {
     type: config.get<'postgres'>('TYPEORM_TYPE'),
-    host: config.get<string>('TYPEORM_HOST'),
+    host: config.getString('TYPEORM_HOST'),
     port: config.get<number>('TYPEORM_PORT'),
-    username: config.get<string>('TYPEORM_USERNAME'),
-    password: config.get<string>('TYPEORM_PASSWORD'),
-    database: config.get<string>('TYPEORM_DATABASE'),
+    username: config.getString('TYPEORM_USERNAME'),
+    password: config.getString('TYPEORM_PASSWORD'),
+    database: config.getString('TYPEORM_DATABASE'),
     ssl: readFlag(config, 'TYPEORM_SSL') && {
-      ca: readFileSync(config.get<string>('TYPEORM_SSL_CA'), 'utf8'),
+      ca: readFileSync(config.getString('TYPEORM_SSL_CA'), 'utf8'),
       rejectUnauthorized: true,
     },
     cache: config.get<boolean>('TYPEORM_CACHE'),

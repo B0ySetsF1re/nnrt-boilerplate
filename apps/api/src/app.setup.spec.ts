@@ -126,6 +126,27 @@ describe('configureApp', () => {
     expect((await post('{"title":123}')).body.data).toEqual({ title: '123' });
   });
 
+  it('should accept JSON bodies up to 1 MiB', async () => {
+    await start();
+    const jsonOf = (bytes: number) => JSON.stringify({ title: 'x'.repeat(bytes - 12) });
+    expect(jsonOf(1048576)).toHaveLength(1048576);
+
+    expect((await post(jsonOf(1048575))).status).toBe(201);
+    expect((await post(jsonOf(1048576))).status).toBe(201);
+    expect((await post(jsonOf(1048577))).status).toBe(413);
+  });
+
+  it('should let the browser read the error for a body it refuses', async () => {
+    await start({ CORS_ORIGIN: '["http://web.test"]' });
+    const { status, headers } = await call('/things', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://web.test' },
+      body: '{"title":',
+    });
+    expect(status).toBe(400);
+    expect(headers.get('access-control-allow-origin')).toBe('http://web.test');
+  });
+
   it('should compress long responses', async () => {
     await start();
     const { headers, body } = await call('/things/long', {
