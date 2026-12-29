@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TerminusModule } from '@nestjs/terminus';
-import { ThrottlerGuard, ThrottlerModule, seconds } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
+import { throttleOptions } from './common/http/throttle-options.js';
 import { ConfigModule, ConfigService } from './config/index.js';
 import { DatabaseModule } from './database/index.js';
 import { AuthModule } from './modules/auth/index.js';
@@ -20,14 +21,7 @@ import { AppController } from './app.controller.js';
     TerminusModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => [
-        {
-          ttl: seconds(config.get<number>('THROTTLE_TTL')),
-          limit: config.get<number>('THROTTLE_LIMIT'),
-          // As in the old app: a refused request doesn't make the client wait any longer.
-          blockDuration: 0,
-        },
-      ],
+      useFactory: (config: ConfigService) => [throttleOptions(config)],
     }),
     MultipartModule.registerAsync({
       useFactory: (config: ConfigService) => ({

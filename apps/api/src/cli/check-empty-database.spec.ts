@@ -7,7 +7,7 @@ import { runStatements } from '../../test/setup/database.js';
 import { ConfigService } from '../config/index.js';
 import { dataSourceOptions } from '../database/options.js';
 
-import { main } from './check-empty-database.js';
+import { main } from './check-empty-database.command.js';
 
 describe('check-empty-database', () => {
   const name = `nftbp_empty_${randomUUID().replaceAll('-', '')}`;
@@ -78,6 +78,20 @@ describe('check-empty-database', () => {
     expect(await contents()).toEqual(before);
   });
 
+  // Ids are only unique within one catalog, so a function of an extension can have a table's.
+  it('should not take a table for part of an extension that has something with the same id', async () => {
+    await client.query('CREATE TABLE things (a int)');
+    await client.query(`
+      INSERT INTO pg_depend SELECT 'pg_proc'::regclass, 'things'::regclass, 0,
+        'pg_extension'::regclass, oid, 0, 'e' FROM pg_extension WHERE extname = 'plpgsql'`);
+    try {
+      expect(await main()).toBe(1);
+    } finally {
+      await client.query(`DELETE FROM pg_depend
+        WHERE classid = 'pg_proc'::regclass AND objid = 'things'::regclass`);
+    }
+  });
+
   it('should refuse a database with a schema of its own', async () => {
     await client.query('CREATE SCHEMA other');
     try {
@@ -85,6 +99,20 @@ describe('check-empty-database', () => {
       expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('other'));
     } finally {
       await client.query('DROP SCHEMA other');
+    }
+  });
+
+  // `import.meta.main` is undefined before Node 24.2, and in Vitest. The command then did nothing and
+  // succeeded, so db:check ran migrations on a database in use.
+  it('should do its work when it is run, whatever the Node version', async () => {
+    await client.query('CREATE TABLE things (a int)');
+    const before = process.exitCode;
+    try {
+      await import('./check-empty-database.js');
+      expect(process.exitCode).toBe(1);
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/things$/));
+    } finally {
+      process.exitCode = before;
     }
   });
 

@@ -10,8 +10,8 @@ import { type RunningApi, freePort, startApi } from './setup/api.js';
 /** Needs Docker: this Postgres is stopped during the test, so it can't be the one others use. */
 describe('without a database', () => {
   const container = `nftbp-e2e-${randomUUID().slice(0, 8)}`;
-  const docker = async (...args: string[]) =>
-    (await promisify(execFile)('docker', args)).stdout.trim();
+  const run = promisify(execFile);
+  const docker = async (...args: string[]) => (await run('docker', args)).stdout.trim();
 
   let api: RunningApi;
 
@@ -26,7 +26,13 @@ describe('without a database', () => {
         () => true,
         () => false,
       );
-    while (!(await ready())) await setTimeout(200);
+    while (!(await ready())) {
+      if ((await docker('inspect', '-f', '{{.State.Running}}', container)) !== 'true') {
+        const { stdout, stderr } = await run('docker', ['logs', container]);
+        throw new Error(`Postgres stopped while starting:\n${stdout}${stderr}`);
+      }
+      await setTimeout(200);
+    }
 
     api = await startApi({
       TYPEORM_HOST: '127.0.0.1',

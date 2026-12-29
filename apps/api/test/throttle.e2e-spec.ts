@@ -90,3 +90,17 @@ describe('rate limiting', () => {
     expect(await get(brief, '/status', same)).toEqual([200]);
   });
 });
+
+describe('rate limit settings', () => {
+  // Without this, the first two would turn the limit off, and the others make limited routes
+  // answer 500 while status/live, which the load balancer asks, stays 200.
+  it.each([
+    ['THROTTLE_TTL', '0'],
+    ['THROTTLE_TTL', 'null'],
+    ['THROTTLE_TTL', '60s'],
+    ['THROTTLE_LIMIT', 'abc'],
+  ])('should refuse to start with %s=%s', async (key, value) => {
+    const started = startApi({ [key]: value }).then((api) => api.stop());
+    await expect(started).rejects.toThrow(`${key} must be`);
+  });
+});

@@ -13,7 +13,7 @@ import { ConfigService } from '../config/index.js';
 import { AuthService } from '../modules/auth/index.js';
 import { UserEntity } from '../modules/users/entities/index.js';
 
-import { main, promoteUser } from './promote-user.js';
+import { main, promoteUser } from './promote-user.command.js';
 
 describe('promote-user', () => {
   let app: NestNodeApplication;
@@ -89,6 +89,21 @@ describe('promote-user', () => {
       expect(await main(args)).toBe(1);
 
       expect(error).toHaveBeenCalledExactlyOnceWith(message);
+    });
+
+    // `import.meta.main` is undefined before Node 24.2, and in Vitest.
+    it('should do its work when it is run, whatever the Node version', async () => {
+      const { email } = await signUp();
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const { argv, exitCode } = process;
+      try {
+        process.argv = ['node', 'promote-user.js', email];
+        await import('./promote-user.js');
+        expect(process.exitCode).toBe(0);
+        expect(await roleOf(email)).toBe(UserRoleEnum.ADMIN);
+      } finally {
+        Object.assign(process, { argv, exitCode });
+      }
     });
 
     it('should disconnect, also after an error', async () => {

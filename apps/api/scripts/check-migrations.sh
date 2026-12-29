@@ -1,16 +1,15 @@
 #!/bin/sh
-# Checks that the project migrations make exactly the tables that the entities describe, as
-# production needs. Run it with `npm run db:check -w @repo/api`, after a build. The migrations are
-# run on the database that TYPEORM_* names, so it has to be empty, and is best thrown away afterwards.
+# Checks that the project migrations make the tables that the entities describe, as production
+# needs. A table that no entity describes isn't noticed. Run it with `npm run db:check -w @repo/api`.
+# The migrations are run on the database that TYPEORM_* names, so it has to be empty, and is best
+# thrown away afterwards.
 set -eu
 cd "$(dirname "$0")/.."
 
-data_source=dist/database/data-source.js
-if [ ! -f "$data_source" ]; then
-  echo "$data_source is missing. Run \"npm run build\" first" >&2
-  exit 1
-fi
+# Always, or an older build could be checked instead of the current entities and migrations.
+npm run build
 
+data_source=dist/database/data-source.js
 node dist/cli/check-empty-database.js
 typeorm migration:run -d "$data_source"
 
