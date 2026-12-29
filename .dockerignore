@@ -20,3 +20,6 @@ apps/api/static
 **/logs
 **/*.log
 **/.DS_Store
+
+# Not part of any image
+infra
