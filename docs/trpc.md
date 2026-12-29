@@ -2,7 +2,8 @@
 
 tRPC is not installed. These steps add a router to the API at `/api/trpc` and call it from a
 server component, with the types going from the API to the web app and no build step in between.
-They were tested with `@trpc/server` and `@trpc/client` 11.37.2 and `zod` 4.6.7.
+They were tested on commit `22d8e71` of the starter, with `@trpc/server` and `@trpc/client` 11.37.2
+and `zod` 4.6.7. The new files are given whole; where your code has moved on, adapt the changes.
 
 `/api/v1` stays as it is. The load balancer already sends `/api/*` to the API, so deployment needs
 no change beyond the line in the web `Dockerfile`.
@@ -447,9 +448,6 @@ npm test
 npm run build
 npm run test:e2e
 ```
-
-The two status tests in `app.controller.spec.ts` can fail when certain upload tests happen to run
-before them in the same worker. That happens without tRPC too; run `npm test` again.
 
 Then `npm run dev`: http://localhost:3000 shows `Database up`, and in development the web app also
 forwards this to the API:
