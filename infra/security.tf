@@ -144,8 +144,8 @@ resource "aws_iam_role_policy" "execution" {
       },
       {
         Effect   = "Allow"
-        Action   = "ssm:GetParameters"
-        Resource = [aws_ssm_parameter.database_password.arn, aws_ssm_parameter.jwt_secret.arn]
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = concat([aws_secretsmanager_secret_version.generated.secret_arn], aws_secretsmanager_secret_version.app[*].secret_arn)
       },
     ]
   })

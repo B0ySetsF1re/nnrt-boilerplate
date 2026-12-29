@@ -37,7 +37,7 @@ locals {
   api_start_seconds = 180
 
   # Every variable of apps/api/.env.example, except:
-  # - TYPEORM_PASSWORD and PASSPORT_SECRET, which are secrets and passed separately below
+  # - the secrets, which are passed separately below: see secrets.tf
   # - STORE_DEST, which is only for STORE_DRIVER=local
   # - PASSPORT_STRATEGY, which nothing reads
   api_environment = {
@@ -113,12 +113,12 @@ resource "aws_ecs_task_definition" "api" {
     environment  = [for name, value in local.api_environment : { name = name, value = value }]
 
     # ECS reads these when a task starts and never again.
-    secrets = [
-      { name = "TYPEORM_PASSWORD", valueFrom = aws_ssm_parameter.database_password.arn },
-      { name = "PASSPORT_SECRET", valueFrom = aws_ssm_parameter.jwt_secret.arn },
-    ]
+    secrets = [for name, value_from in local.api_secrets : { name = name, valueFrom = value_from }]
     # So a new version of the secrets changes the task definition, which starts new tasks.
-    dockerLabels = { "secrets-version" = tostring(var.secrets_version) }
+    dockerLabels = {
+      "secrets-version"     = tostring(var.secrets_version)
+      "app-secrets-version" = tostring(var.app_secrets_version)
+    }
 
     # Decides when web can find the task by its private name (network.tf).
     healthCheck = {

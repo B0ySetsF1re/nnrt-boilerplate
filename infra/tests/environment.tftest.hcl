@@ -78,8 +78,8 @@ mock_provider "aws" {
   mock_resource "aws_ecs_task_definition" {
     defaults = { arn = "any" }
   }
-  mock_resource "aws_ssm_parameter" {
-    defaults = { arn = "any" }
+  mock_resource "aws_secretsmanager_secret_version" {
+    defaults = { secret_arn = "any" }
   }
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/srv-1" }
@@ -198,15 +198,15 @@ mock_provider "aws" {
     }
   }
   override_resource {
-    target = aws_ssm_parameter.database_password
+    target = aws_secretsmanager_secret_version.generated
     values = {
-      arn = "arn:aws:ssm:us-east-1:123456789012:parameter/database-password"
+      secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/generated-AbCdEf"
     }
   }
   override_resource {
-    target = aws_ssm_parameter.jwt_secret
+    target = aws_secretsmanager_secret_version.app
     values = {
-      arn = "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret"
+      secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/app-AbCdEf"
     }
   }
 }
@@ -521,22 +521,93 @@ run "secrets" {
   assert {
     condition = (
       aws_db_instance.main.password_wo_version == 7 &&
-      aws_ssm_parameter.database_password.value_wo_version == 7 &&
-      aws_ssm_parameter.jwt_secret.value_wo_version == 7
+      aws_secretsmanager_secret_version.generated.secret_string_wo_version == 7
     )
-    error_message = "One number should replace the password in RDS and in Parameter Store together."
+    error_message = "One number should replace the password in RDS and in Secrets Manager together."
   }
   assert {
     condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].dockerLabels["secrets-version"] == "7"
     error_message = "New secrets should start new tasks: a running one keeps the old values."
   }
   assert {
-    condition = alltrue([
-      for parameter in [aws_ssm_parameter.database_password, aws_ssm_parameter.jwt_secret] :
-      parameter.type == "SecureString" && startswith(parameter.name, "/shop/dev/")
-    ])
-    error_message = "Secrets should be encrypted, under this environment's own path."
+    condition     = aws_secretsmanager_secret.generated.name == "shop/dev/generated"
+    error_message = "The deploy role may only touch secrets under this environment's own path."
   }
+  # Otherwise the name stays taken for days, and the environment can't be created again.
+  assert {
+    condition     = aws_secretsmanager_secret.generated.recovery_window_in_days == 0
+    error_message = "A deleted secret should be gone at once."
+  }
+}
+
+# --- The project's own secrets, from GitHub ------------------------------------------------------
+
+run "no_app_secrets" {
+  command = plan
+
+  assert {
+    condition     = length(aws_secretsmanager_secret.app) == 0 && length(aws_secretsmanager_secret_version.app) == 0
+    error_message = "A secret costs money, so there should be none until the project has something to put in."
+  }
+}
+
+run "app_secrets" {
+  command = plan
+
+  variables {
+    app_secrets         = { MAIL_KEY = "mail-value", STRIPE_KEY = "stripe-value" }
+    app_secret_names    = ["STRIPE_KEY", "MAIL_KEY"]
+    app_secrets_version = 42
+  }
+
+  assert {
+    condition = (
+      aws_secretsmanager_secret.app[0].name == "shop/dev/app" &&
+      aws_secretsmanager_secret.app[0].recovery_window_in_days == 0 &&
+      aws_secretsmanager_secret_version.app[0].secret_string_wo_version == 42
+    )
+    error_message = "The secret should be this environment's own, and be written when the version changes."
+  }
+  assert {
+    condition = tomap({
+      for secret in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : secret.name => secret.valueFrom
+      if can(regex("_KEY$", secret.name))
+      }) == tomap({
+      MAIL_KEY   = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/app-AbCdEf:MAIL_KEY::"
+      STRIPE_KEY = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/app-AbCdEf:STRIPE_KEY::"
+    })
+    error_message = "The API should get each secret under its own name."
+  }
+  assert {
+    condition     = !strcontains(aws_ecs_task_definition.api.container_definitions, "-value")
+    error_message = "The task definition is readable for many, so it must not contain a value."
+  }
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].dockerLabels["app-secrets-version"] == "42"
+    error_message = "New secrets should start new tasks: a running one keeps the old values."
+  }
+  assert {
+    condition = contains(flatten([
+      for statement in jsondecode(aws_iam_role_policy.execution.policy).Statement : statement.Resource
+    ]), "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/app-AbCdEf")
+    error_message = "ECS needs to read the secret to start the API."
+  }
+  assert {
+    condition     = !strcontains(aws_ecs_task_definition.web.container_definitions, "_KEY")
+    error_message = "The web app should get no secrets."
+  }
+}
+
+# Without this, an apply that forgets the values would replace the stored ones with nothing.
+run "app_secrets_without_values" {
+  command = plan
+
+  variables {
+    app_secret_names    = ["STRIPE_KEY"]
+    app_secrets_version = 42
+  }
+
+  expect_failures = [var.app_secrets]
 }
 
 # --- What is connected to what -------------------------------------------------------------------
@@ -659,17 +730,10 @@ run "containers_get_their_own_things" {
     condition = tomap({
       for secret in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : secret.name => secret.valueFrom
       }) == tomap({
-      TYPEORM_PASSWORD = "arn:aws:ssm:us-east-1:123456789012:parameter/database-password"
-      PASSPORT_SECRET  = "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret"
+      TYPEORM_PASSWORD = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/generated-AbCdEf:TYPEORM_PASSWORD::"
+      PASSPORT_SECRET  = "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/generated-AbCdEf:PASSPORT_SECRET::"
     })
-    error_message = "The database password and the JWT secret are mixed up or missing."
-  }
-  assert {
-    condition = (
-      aws_ssm_parameter.database_password.name == "/shop/dev/database-password" &&
-      aws_ssm_parameter.jwt_secret.name == "/shop/dev/jwt-secret"
-    )
-    error_message = "The names of the parameters should say what is in them."
+    error_message = "The database password and the key for the tokens are mixed up or missing."
   }
   # The execution role can read the secrets. Code in the containers must not get it.
   assert {
@@ -697,10 +761,9 @@ run "containers_get_their_own_things" {
       "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-web",
       "arn:aws:logs:us-east-1:123456789012:log-group:api:*",
       "arn:aws:logs:us-east-1:123456789012:log-group:web:*",
-      "arn:aws:ssm:us-east-1:123456789012:parameter/database-password",
-      "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret",
+      "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/dev/generated-AbCdEf",
     ])
-    error_message = "ECS needs both images, both logs and both secrets to start the tasks, and nothing else."
+    error_message = "ECS needs both images, both logs and the secret to start the tasks, and nothing else."
   }
 }
 

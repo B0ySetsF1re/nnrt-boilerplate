@@ -18,7 +18,7 @@ variable "project" {
     condition     = length(var.project) <= 23
     error_message = "The project name can have at most 23 characters."
   }
-  # Parameter Store refuses aws and ssm, load balancers internal-, security groups sg-, S3 the rest.
+  # AWS keeps aws and ssm for itself, load balancers refuse internal-, security groups sg-, S3 the rest.
   validation {
     condition     = !can(regex("^(aws|ssm|internal-|sg-|sthree-|amzn-)", var.project))
     error_message = "AWS reserves names that start with aws, ssm, internal-, sg-, sthree- or amzn-."
@@ -107,6 +107,34 @@ variable "secrets_version" {
     condition     = var.secrets_version >= 1 && floor(var.secrets_version) == var.secrets_version
     error_message = "secrets_version must be a whole number, 1 or more."
   }
+}
+
+# --- The project's own secrets. CD sets all three, see docs/secrets.md ---
+
+variable "app_secrets" {
+  description = "Names and values. Never kept in the state or a plan file."
+  type        = map(string)
+  default     = {}
+  ephemeral   = true
+  sensitive   = true
+
+  # Or an apply that forgets the values would replace the stored ones with nothing.
+  validation {
+    condition     = toset(keys(var.app_secrets)) == var.app_secret_names
+    error_message = "app_secrets must have a value for each of app_secret_names, and for nothing else."
+  }
+}
+
+variable "app_secret_names" {
+  description = "The names in app_secrets, which may be known."
+  type        = set(string)
+  default     = []
+}
+
+variable "app_secrets_version" {
+  description = "Another number whenever a value in app_secrets changed. Then they are sent to AWS."
+  type        = number
+  default     = 0
 }
 
 # --- Custom domain: all three or none ---

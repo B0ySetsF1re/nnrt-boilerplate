@@ -138,7 +138,8 @@ run "environments_are_separate" {
           "arn:aws:s3:::states/ENV/terraform.tfstate.tflock",
           "arn:aws:s3:::shop-ENV-uploads-123456789012",
           "arn:aws:s3:::shop-ENV-uploads-123456789012/file",
-          "arn:aws:ssm:us-east-1:123456789012:parameter/shop/ENV/database-password",
+          "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/ENV/generated-AbCdEf",
+          "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/ENV/app-AbCdEf",
           "arn:aws:logs:us-east-1:123456789012:log-group:/shop/ENV/api",
           "arn:aws:rds:us-east-1:123456789012:db:shop-ENV",
           "arn:aws:rds:us-east-1:123456789012:subgrp:shop-ENV",
@@ -412,7 +413,7 @@ run "task_boundary" {
         ])) == toset([
         "arn:aws:s3:::shop-${environment}-uploads-123456789012",
         "arn:aws:s3:::shop-${environment}-uploads-123456789012/*",
-        "arn:aws:ssm:us-east-1:123456789012:parameter/shop/${environment}/*",
+        "arn:aws:secretsmanager:us-east-1:123456789012:secret:shop/${environment}/*",
         "arn:aws:logs:us-east-1:123456789012:log-group:/shop/${environment}/*",
         "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-api",
         "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-web",

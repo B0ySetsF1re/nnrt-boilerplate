@@ -11,7 +11,7 @@ locals {
   partition  = data.aws_partition.current.partition
 
   # Names of this project in one region and account, such as arn:aws:ecs:us-east-1:1234:
-  regional = { for service in ["ecr", "ecs", "elasticloadbalancing", "logs", "rds", "ssm"] :
+  regional = { for service in ["ecr", "ecs", "elasticloadbalancing", "logs", "rds", "secretsmanager"] :
     service => "arn:${local.partition}:${service}:${var.region}:${local.account_id}"
   }
 
@@ -251,8 +251,8 @@ resource "aws_iam_policy" "task_boundary" {
       },
       {
         Effect   = "Allow"
-        Action   = "ssm:GetParameters"
-        Resource = "${local.regional.ssm}:parameter/${var.project}/${each.key}/*"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = "${local.regional.secretsmanager}:secret:${var.project}/${each.key}/*"
       },
       {
         Effect   = "Allow"
@@ -391,7 +391,7 @@ resource "aws_iam_role_policy" "deploy" {
         # The part after the last colon starts with the type: cluster/<name>, targetgroup/<name>/<id>.
         Sid    = "ManageThisEnvironment"
         Effect = "Allow"
-        Action = ["ecs:*", "elasticloadbalancing:*", "logs:*", "rds:*", "ssm:*"]
+        Action = ["ecs:*", "elasticloadbalancing:*", "logs:*", "rds:*", "secretsmanager:*"]
         Resource = [
           "${local.regional.ecs}:cluster/${each.value.name}",
           "${local.regional.ecs}:*/${each.value.name}/*",
@@ -403,7 +403,7 @@ resource "aws_iam_role_policy" "deploy" {
           "${local.regional.rds}:*:${each.value.name}-final-*",
           # RDS wants permission for its own default option group too.
           "${local.regional.rds}:og:default:*",
-          "${local.regional.ssm}:parameter/${var.project}/${each.key}/*",
+          "${local.regional.secretsmanager}:secret:${var.project}/${each.key}/*",
         ]
       },
       {
@@ -421,7 +421,7 @@ resource "aws_iam_role_policy" "deploy" {
           "ec2:Describe*", "ec2:GetManagedPrefixListEntries", "ec2:GetSecurityGroupsForVpc",
           "ec2:ValidateSecurityGroupQuotasForInterface", "ecs:DeregisterTaskDefinition",
           "ecs:DescribeTaskDefinition", "elasticloadbalancing:Describe*", "logs:DescribeLogGroups",
-          "rds:Describe*", "ssm:DescribeParameters",
+          "rds:Describe*",
         ]
         Resource = "*"
       },
