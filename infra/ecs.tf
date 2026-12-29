@@ -33,7 +33,7 @@ locals {
   capacity_provider = var.use_spot ? "FARGATE_SPOT" : "FARGATE"
 
   # A new API task may wait up to 30 seconds for the database and then creates its tables. Failed
-  # health checks don't count for this long.
+  # health checks don't count for this long. A long migration needs more; AWS allows at most 300.
   api_start_seconds = 180
 
   # Every variable of apps/api/.env.example, except:

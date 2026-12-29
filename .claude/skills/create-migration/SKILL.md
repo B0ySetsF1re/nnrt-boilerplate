@@ -47,6 +47,10 @@ Generated SQL is a draft. Look for:
 - **Anything the running version still needs.** During a deployment, old and new containers use the
   database at the same time, and a failed deployment goes back to the old one. So add first, and remove or
   rename in a later release.
+- **More than about 3 minutes of work**, for example on a big table. On AWS, a new container that isn't ready
+  after about 210 seconds is replaced, which undoes the migration, and the next one starts it again. So it never
+  finishes, and ECS goes back to the old version. For up to about 5 minutes, raise `api_start_seconds` in
+  `infra/ecs.tf`: 300 is the most that AWS allows. Split anything longer into smaller migrations, one per release.
 - **`down`** has to undo `up`.
 
 ## 3. Check

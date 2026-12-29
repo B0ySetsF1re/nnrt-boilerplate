@@ -48,6 +48,12 @@ How much runs, and changing it: `.claude/skills/change-capacity/SKILL.md`.
 ones, waits until they are healthy, and then stops the old ones. So for a while both versions run, on the same
 database. If the new ones don't start, ECS goes back to the old version and the run fails.
 
+A new API container runs the migrations, or makes the tables, before it answers. It has about 210 seconds: 180 from
+`api_start_seconds` in `infra/ecs.tf`, and three failed health checks. Then ECS replaces it, and the next one starts from the
+beginning, so a longer migration never finishes. Raise `api_start_seconds` before you deploy one. AWS allows at most 300, so
+split what needs more than 5 minutes. `Waiting for another instance to finish preparing the database` in the log is
+normal when several containers start.
+
 On `master`, `CD` first checks that the migrations match the entities, then makes the release, and then
 deploys. If a job fails after the release, choose **Re-run failed jobs**: that deploys the same version. A new run
 would make another version.
