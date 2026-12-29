@@ -21,7 +21,7 @@
   },
   "scripts": {
     "build:contracts": "npm run build -w @repo/contracts",
-    "dev": "npm run build:contracts && npm run dev --workspaces --if-present",
+    "dev": "docker compose up -d --wait postgres && npm run build:contracts && concurrently --kill-others-on-fail --names api,web,check \"npm run dev -w @repo/api\" \"npm run dev -w @repo/web\" \"node scripts/wait-for-api.mjs\"",
     "build": "npm run build:contracts && npm run build --workspaces --if-present",
     "lint": "eslint . && npm run lint --workspaces --if-present",
     "format": "prettier --write . && npm run format --workspaces --if-present",
@@ -43,12 +43,12 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.32",
+    "concurrently": "^10.1.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.2.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
-    "next": "^16.5.3",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.79.0"
