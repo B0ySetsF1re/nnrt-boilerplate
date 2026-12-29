@@ -67,7 +67,7 @@ an API module, a web page, a migration, tRPC and capacity. They are plain Markdo
 - Commits and pull request titles follow Conventional Commits, for example `fix(api): ...`. The types are in
   `.commitlintrc.json`.
 - Hooks format and lint on commit and run `npm test` on push, so pushing needs Postgres.
-- `CD` is started by hand on GitHub: `master` releases and deploys production, any other branch deploys
+- `CD` is started by hand on GitHub: `main` releases and deploys production, any other branch deploys
   dev. It writes the changelog and the versions.
 
 ## Never

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# push-release.sh TAG: pushes the release commit and its tag to master, both or neither, and prints
+# push-release.sh TAG: pushes the release commit and its tag to main, both or neither, and prints
 # sha=..., the commit that was pushed, for $GITHUB_OUTPUT. Signs in with the deploy key in
 # RELEASE_DEPLOY_KEY if there is one, otherwise with the job's own token in GH_TOKEN.
 set -euo pipefail
@@ -22,14 +22,14 @@ else
 fi
 
 # ${...+...}: macOS's old bash takes an empty list for an unset variable.
-if ! git ${sign_in[@]+"${sign_in[@]}"} push --atomic "$remote" HEAD:refs/heads/master "refs/tags/$tag" >&2; then
+if ! git ${sign_in[@]+"${sign_in[@]}"} push --atomic "$remote" HEAD:refs/heads/main "refs/tags/$tag" >&2; then
   cat >&2 <<EOF
 ::error title=Nothing was released::The push of $tag failed. See the end of this step's log.
-If it says "fetch first" or "non-fast-forward": master has new commits. Start a new CD run.
+If it says "fetch first" or "non-fast-forward": main has new commits. Start a new CD run.
 "Re-run jobs" takes the old commit again and does not help.
-If it says "protected branch" or "rule violations": this job may not push to master. Create an SSH
+If it says "protected branch" or "rule violations": this job may not push to main. Create an SSH
 key, add its public half as a deploy key with write access, add "Deploy keys" to the bypass list of
-the ruleset for master, and save its private half as the secret RELEASE_DEPLOY_KEY of the
+the ruleset for main, and save its private half as the secret RELEASE_DEPLOY_KEY of the
 environment prod. Or set the variable SKIP_RELEASE to true to deploy without releases.
 EOF
   exit 1

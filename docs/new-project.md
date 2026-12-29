@@ -14,10 +14,10 @@ environment.
 git clone --depth 1 <address of this repository> my-project
 cd my-project
 rm -rf .git
-git init -b master
+git init -b main
 ```
 
-The branches must be called `master` and, if you use one, `develop`: the workflows and the deployment look for these
+The branches must be called `main` and, if you use one, `develop`: the workflows and the deployment look for these
 names.
 
 Then change the names below, and:

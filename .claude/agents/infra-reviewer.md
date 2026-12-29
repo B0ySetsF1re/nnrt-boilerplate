@@ -8,7 +8,7 @@ You review one infrastructure change in this repository. You can read and search
 run git, Terraform or AWS commands, and you don't fix anything.
 
 You need the diff. If it isn't in your task and no file with it is named, stop and ask the caller for the
-output of `git diff master...HEAD`, or of `git diff HEAD` for uncommitted work. Don't guess what changed.
+output of `git diff main...HEAD`, or of `git diff HEAD` for uncommitted work. Don't guess what changed.
 
 Read `infra/AGENTS.md`, `docs/infrastructure.md` and the changed files as a whole. Then look for:
 

@@ -39,7 +39,7 @@ Nothing here limits what you spend. In AWS, set up a budget with an alert under 
   [lower limits for containers](https://docs.aws.amazon.com/general/latest/gr/ecs-service.html#service-quotas-fargate).
 - A GitHub repository with this code. **If it is private, it needs GitHub Pro, Team or Enterprise:** on the free plan,
   private repositories have no environment variables and no branch limits for environments, and `CD` needs both.
-- **`master` as the default branch of that repository, with this code on it.** GitHub offers a workflow to run by hand only
+- **`main` as the default branch of that repository, with this code on it.** GitHub offers a workflow to run by hand only
   if its file is on the default branch. To deploy dev you also need a second branch, for example `develop`, pushed too.
 - Node 26 and Terraform 1.17 through [mise](https://mise.jdx.dev) (`mise install`), the
   [AWS CLI](https://aws.amazon.com/cli/), the [GitHub CLI](https://cli.github.com) and `jq`.
@@ -103,31 +103,31 @@ Only then delete the local `terraform.tfstate` and `terraform.tfstate.backup`. C
 **Environments** (Settings, Environments): create `dev` and `prod`. In each, add the variable `AWS_DEPLOY_ROLE_ARN` with
 its own value from `deploy_role_arns`. It must not be a variable of the repository.
 
-**Limit `prod` to the branch `master`** (Deployment branches and tags, Selected branches). AWS only checks the name of
+**Limit `prod` to the branch `main`** (Deployment branches and tags, Selected branches). AWS only checks the name of
 the environment, so without this any branch could deploy production.
 
 **Variables of the repository** (Settings, Secrets and variables, Actions, Variables):
 
-| Name              | Value                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `AWS_REGION`      | The region from step 1                                                               |
-| `PROJECT_NAME`    | The project name from step 1                                                         |
-| `TF_STATE_BUCKET` | The output `state_bucket`                                                            |
-| `SKIP_DEPLOY`     | Optional. `true`: `CD` on `master` only makes releases, and deploys nothing anywhere |
-| `SKIP_RELEASE`    | Optional. `true`: `CD` on `master` deploys without a new version                     |
-| `DRAFT_RELEASE`   | Optional. `true`: releases on GitHub start as drafts                                 |
+| Name              | Value                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `AWS_REGION`      | The region from step 1                                                             |
+| `PROJECT_NAME`    | The project name from step 1                                                       |
+| `TF_STATE_BUCKET` | The output `state_bucket`                                                          |
+| `SKIP_DEPLOY`     | Optional. `true`: `CD` on `main` only makes releases, and deploys nothing anywhere |
+| `SKIP_RELEASE`    | Optional. `true`: `CD` on `main` deploys without a new version                     |
+| `DRAFT_RELEASE`   | Optional. `true`: releases on GitHub start as drafts                               |
 
 **Secrets.** If the project has its own (the starter has none), add them to both environments: see
 [secrets.md](secrets.md#add-a-secret).
 
-**Protect `master` before you deploy production.** `CD` doesn't look at the result of `CI`: without this rule, code whose
-tests fail can be merged, released and deployed. Under Settings, Rules, Rulesets, add a ruleset for `master` that requires a
+**Protect `main` before you deploy production.** `CD` doesn't look at the result of `CI`: without this rule, code whose
+tests fail can be merged, released and deployed. Under Settings, Rules, Rulesets, add a ruleset for `main` that requires a
 pull request and the checks `Quality`, `API tests`, `Web tests and build`, `Smoke test`, `Terraform` and
-`Semantic PR validate`. `CD` pushes the release commit to `master`, so it then needs a key:
+`Semantic PR validate`. `CD` pushes the release commit to `main`, so it then needs a key:
 
 1. `ssh-keygen -t ed25519 -N '' -f release-key` makes two files.
 2. Add `release-key.pub` as a deploy key with write access (Settings, Deploy keys).
-3. Add "Deploy keys" to the bypass list of the ruleset for `master`.
+3. Add "Deploy keys" to the bypass list of the ruleset for `main`.
 4. Save the content of `release-key` as the secret `RELEASE_DEPLOY_KEY` in the environment `prod`, and delete both
    files.
 
@@ -140,7 +140,7 @@ rules: some jobs here set `deployment: false`, and
 
 **From here on it costs money**, see [above](#what-it-costs).
 
-On GitHub: Actions, CD, Run workflow, and choose any branch but `master`. If `CD` isn't in the list, its file isn't on
+On GitHub: Actions, CD, Run workflow, and choose any branch but `main`. If `CD` isn't in the list, its file isn't on
 the default branch yet. The first run creates the database and
 CloudFront, which takes AWS a while. The new address can take some minutes more until it works everywhere, and the run
 waits up to 10 minutes for that. The address is at the end of the log and on the page of the environment.
@@ -181,7 +181,7 @@ aws logs tail /<project>/<environment>/api --region <region> --since 10m
 1. Give the project migrations: [new-project.md](new-project.md#switch-to-migrations). Until then `CD` stops at "Check
    migrations", before anything is released.
 2. Go through [Before production](../SPEC.md#before-production) in `SPEC.md`.
-3. Merge to `master` and run `CD` on it. If this first run fails halfway, add 1 to `secrets_version` in
+3. Merge to `main` and run `CD` on it. If this first run fails halfway, add 1 to `secrets_version` in
    `infra/envs/prod.tfvars`.
 4. Make the first admin as in step 5. `/api/docs` is off in production, so use `curl`.
 
@@ -214,7 +214,7 @@ images stay, for a few cents. `CD` builds dev again whenever you want.
 
 1. Set `deletion_protection = false` in `infra/envs/prod.tfvars`. The test `prod` in
    `infra/tests/environment.tftest.hcl` expects protection, so change it too.
-2. Run `CD` on `master`.
+2. Run `CD` on `main`.
 3. Copy the uploaded files you want to keep, then empty the bucket `<project>-prod-uploads-<account id>`.
 4. Run Destroy for `prod`. A last snapshot of the database stays, and costs a little until you delete it.
 

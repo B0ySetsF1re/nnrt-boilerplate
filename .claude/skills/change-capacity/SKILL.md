@@ -60,5 +60,5 @@ the tests `dev` and `prod` in `infra/tests/environment.tftest.hcl` expect.
 ## 4. Hand over
 
 Commit, and tell the person: what changes per month, and that it takes effect with the next `CD` run (any branch
-for dev, `master` for production). New containers start before old ones stop, so visitors notice nothing.
+for dev, `main` for production). New containers start before old ones stop, so visitors notice nothing.
 Pausing is the exception: the site answers 503 until `count` is 1 again and `CD` has run.

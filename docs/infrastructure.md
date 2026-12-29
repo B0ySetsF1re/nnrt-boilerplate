@@ -15,7 +15,7 @@ database, bucket, secrets and image repositories. The differences are in `infra/
 
 |                       | dev                                   | prod                                       |
 | --------------------- | ------------------------------------- | ------------------------------------------ |
-| Deployed from         | any branch but `master`               | `master`                                   |
+| Deployed from         | any branch but `main`                 | `main`                                     |
 | Tables                | follow the entities                   | from migrations                            |
 | Containers            | Spot: cheaper, AWS can interrupt them | on demand                                  |
 | `/api/docs`           | on                                    | off                                        |
@@ -55,7 +55,7 @@ beginning, so a longer migration never finishes. Raise `api_start_seconds` befor
 split what needs more than 5 minutes. `Waiting for another instance to finish preparing the database` in the log is
 normal when several containers start.
 
-On `master`, `CD` first checks that the migrations match the entities, then makes the release, and then
+On `main`, `CD` first checks that the migrations match the entities, then makes the release, and then
 deploys. If a job fails after the release, choose **Re-run failed jobs**: that deploys the same version. A new run
 would make another version.
 

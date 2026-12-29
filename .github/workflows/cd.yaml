@@ -1,14 +1,14 @@
 name: CD
 run-name: ${{ github.actor }} started deployment on ${{ github.ref_name }} @ [${{ github.sha }}]
 
-# master deploys production, every other branch deploys dev. The first job that fails stops the rest.
+# main deploys production, every other branch deploys dev. The first job that fails stops the rest.
 on:
   workflow_dispatch:
 
 # One run per environment at a time, together with destroy. A run that has started is never cancelled
 # by another one: Terraform could leave things half changed.
 concurrency:
-  group: deploy-${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+  group: deploy-${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
   cancel-in-progress: false
 
 permissions: {}
@@ -18,7 +18,7 @@ jobs:
     name: Check migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.ref == 'refs/heads/master' && vars.SKIP_DEPLOY != 'true'
+    if: github.ref == 'refs/heads/main' && vars.SKIP_DEPLOY != 'true'
     permissions:
       contents: read
     services:
@@ -74,9 +74,9 @@ jobs:
     needs: [check-migrations]
     # The check may be skipped, by SKIP_DEPLOY, but not fail.
     if: >-
-      !cancelled() && github.ref == 'refs/heads/master' && vars.SKIP_RELEASE != 'true' &&
+      !cancelled() && github.ref == 'refs/heads/main' && vars.SKIP_RELEASE != 'true' &&
       (needs.check-migrations.result == 'success' || needs.check-migrations.result == 'skipped')
-    # For RELEASE_DEPLOY_KEY, which only master may use.
+    # For RELEASE_DEPLOY_KEY, which only main may use.
     environment:
       name: prod
       deployment: false
@@ -94,7 +94,7 @@ jobs:
           persist-credentials: false
 
       # Commits and tags only here on the runner, and has nothing to sign in with. It would pull newer
-      # commits, which nobody has checked, and could push the tag although master refuses the commit.
+      # commits, which nobody has checked, and could push the tag although main refuses the commit.
       - name: Conventional Changelog Action
         id: changelog
         uses: TriPSs/conventional-changelog-action@v6.5.0
@@ -116,7 +116,7 @@ jobs:
         env:
           TAG: ${{ steps.changelog.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
-          # Only for a protected master. Without it, the job's own token pushes.
+          # Only for a protected main. Without it, the job's own token pushes.
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       # The version is published by now, so a failure here only warns, and the deployment goes on.
@@ -126,7 +126,7 @@ jobs:
           if [[ $DRAFT == true ]]; then options+=(--draft); fi
           if ! printf '%s\n' "$NOTES" |
             timeout 120 gh release create "$TAG" --verify-tag --title "$TAG" --notes-file - "${options[@]}"; then
-            echo "::warning title=$TAG has no GitHub release::Its commit and tag are on master, and the run goes on. To create the release by hand: gh release create $TAG --verify-tag --title $TAG --notes 'See CHANGELOG.md' ${options[*]}"
+            echo "::warning title=$TAG has no GitHub release::Its commit and tag are on main, and the run goes on. To create the release by hand: gh release create $TAG --verify-tag --title $TAG --notes 'See CHANGELOG.md' ${options[*]}"
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -146,7 +146,7 @@ jobs:
       (needs.check-migrations.result == 'success' || needs.check-migrations.result == 'skipped') &&
       (needs.release.result == 'success' || needs.release.result == 'skipped')
     environment:
-      name: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+      name: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
       deployment: false
     permissions:
       contents: read
@@ -156,7 +156,7 @@ jobs:
       matrix:
         app: [api, web]
     env:
-      REPOSITORY: ${{ vars.PROJECT_NAME }}-${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}-${{ matrix.app }}
+      REPOSITORY: ${{ vars.PROJECT_NAME }}-${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}-${{ matrix.app }}
       SHA: ${{ needs.release.outputs.sha || github.sha }}
     steps:
       - name: Check out repository code
@@ -216,7 +216,7 @@ jobs:
     needs: [release, images]
     if: ${{ !cancelled() && needs.images.result == 'success' }}
     environment:
-      name: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+      name: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
       url: ${{ steps.deploy.outputs.url }}
     permissions:
       contents: read
@@ -279,7 +279,7 @@ jobs:
           exec scripts/infra.sh deploy "$ENVIRONMENT"
         env:
           # The project's own secrets go here, a line for each one: see docs/secrets.md.
-          ENVIRONMENT: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+          ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
           TF_VAR_project: ${{ vars.PROJECT_NAME }}
           TF_VAR_region: ${{ vars.AWS_REGION }}

@@ -8,7 +8,7 @@ You review one change in this repository. You can read and search, nothing else:
 or builds, and you don't fix anything.
 
 You need the diff. If it isn't in your task and no file with it is named, stop and ask the caller for the
-output of `git diff master...HEAD`, or of `git diff HEAD` for uncommitted work. Don't guess what changed.
+output of `git diff main...HEAD`, or of `git diff HEAD` for uncommitted work. Don't guess what changed.
 
 Read `AGENTS.md`, the `AGENTS.md` of each app the diff touches, and the parts of `SPEC.md` it is about. Then
 read the changed files as a whole, not only the changed lines, and look for:
