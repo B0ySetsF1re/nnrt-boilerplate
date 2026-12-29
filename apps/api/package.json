@@ -10,9 +10,9 @@
     "test": "NODE_ENV=test vitest run",
     "test:e2e": "npm run build -w @repo/contracts && npm run build && NODE_ENV=test vitest run --config vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit",
-    "migration:generate": "NODE_ENV=${NODE_ENV:-development} typeorm migration:generate -d dist/database/data-source.js",
-    "migration:run": "NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
-    "migration:revert": "NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
+    "migration:generate": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:generate -d dist/database/data-source.js",
+    "migration:run": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
+    "migration:revert": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
     "db:check": "NODE_ENV=${NODE_ENV:-development} scripts/check-migrations.sh",
     "user:promote": "NODE_ENV=${NODE_ENV:-development} node dist/cli/promote-user.js"
   },
