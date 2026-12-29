@@ -47,9 +47,11 @@ export class FindManyOptionsDto<Entity>
 
   /**
    * Getter to form an object of order. Available after calling classToPlain
+   *
+   * Kept from the old API: without `asc` the unique id comes first, so `desc` alone changes nothing
    */
   @Expose({ toPlainOnly: true })
-  public get order(): FindManyOptions['order'] {
+  public get order(): Record<string, 'ASC' | 'DESC'> {
     return Object.assign(
       {},
       ...(this.asc?.map((key) => ({ [key]: 'ASC' })) || [{ id: 'DESC' }]),
