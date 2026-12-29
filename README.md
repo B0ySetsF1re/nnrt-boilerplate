@@ -1,7 +1,7 @@
-# nft-boilerplate
+# nnrt-boilerplate
 
 A starting point for full-stack projects: a NestJS API and a Next.js web app in one repository, with users, sign-in,
-image uploads, tests, CI, and Terraform that puts it on AWS.
+image uploads, tests, CI, and Terraform that puts it on AWS. NNRT stands for Nest.js, Next.js, React and TypeORM.
 
 - **API:** NestJS 12, TypeORM, Postgres 18, in `apps/api`
 - **Web app:** Next.js 16, React 19, Tailwind 4, in `apps/web`
@@ -37,7 +37,7 @@ If port 5432 is taken, choose another one before all commands here and below:
 export POSTGRES_PORT=55432 TYPEORM_PORT=55432
 ```
 
-If the API says `database "app_local" does not exist`, it has reached the Postgres of another project: check both.
+If the API says `database "nnrt_local" does not exist`, it has reached the Postgres of another project: check both.
 After changing that name, run `docker compose down -v` once.
 
 The API needs port 8080 and the web app 3000. To move the API, for example to 8090:

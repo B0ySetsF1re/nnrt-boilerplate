@@ -24,7 +24,7 @@ const errors = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => unde
 let folder: string;
 
 beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'nftbp-driver-'));
+  folder = await mkdtemp(join(tmpdir(), 'nnrtbp-driver-'));
   await s3.start();
 });
 beforeEach(() => {

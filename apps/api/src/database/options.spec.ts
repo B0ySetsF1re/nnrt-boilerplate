@@ -63,7 +63,7 @@ describe('dataSourceOptions', () => {
   });
 
   it('should verify the server against the CA file with SSL on', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'nftbp-'));
+    const dir = mkdtempSync(join(tmpdir(), 'nnrtbp-'));
     const ca = join(dir, 'ca.pem');
     writeFileSync(ca, 'the certificate');
 

@@ -1,4 +1,4 @@
-# Project
+# nnrt-boilerplate
 
 A full-stack starter that new projects are copied from: a NestJS API and a Next.js web app in one npm
 workspace, deployed to AWS with Terraform.

@@ -10,7 +10,7 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-semibold">nft-boilerplate</h1>
+      <h1 className="text-2xl font-semibold">nnrt-boilerplate</h1>
       <p className="text-neutral-500 dark:text-neutral-400">Next.js · NestJS · Postgres</p>
       <dl className="mt-8 grid grid-cols-[6rem_1fr] gap-y-2">
         <dt>API</dt>

@@ -10,7 +10,7 @@ import { dataSourceOptions } from '../database/options.js';
 import { main } from './check-empty-database.command.js';
 
 describe('check-empty-database', () => {
-  const name = `nftbp_empty_${randomUUID().replaceAll('-', '')}`;
+  const name = `nnrtbp_empty_${randomUUID().replaceAll('-', '')}`;
   let client: Client;
 
   /** Everything in the database that isn't part of Postgres. */
@@ -118,7 +118,7 @@ describe('check-empty-database', () => {
 
   it.each([
     ['TYPEORM_PORT', '1'],
-    ['TYPEORM_DATABASE', 'nftbp_missing'],
+    ['TYPEORM_DATABASE', 'nnrtbp_missing'],
   ])('should fail when it cannot connect: %s=%s', async (key, value) => {
     vi.stubEnv(key, value);
     expect(await main()).toBe(1);

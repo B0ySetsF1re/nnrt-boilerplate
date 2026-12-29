@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       # A name of this project, so that the API can't start on another project's Postgres.
-      POSTGRES_DB: app_local
+      POSTGRES_DB: nnrt_local
     healthcheck:
       # Over TCP: while the image sets itself up, the server only listens on a socket.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
@@ -66,7 +66,7 @@ services:
       TYPEORM_SSL: 'false'
       TYPEORM_CACHE: 'true'
       TYPEORM_LOGGING: '["error", "warn"]'
-      TYPEORM_DATABASE: app_local
+      TYPEORM_DATABASE: nnrt_local
       TYPEORM_USERNAME: postgres
       TYPEORM_PASSWORD: postgres
       TYPEORM_DROP_SCHEMA: 'false'

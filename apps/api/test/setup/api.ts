@@ -47,7 +47,7 @@ export async function startApi(env: Record<string, string> = {}): Promise<Runnin
 
   try {
     // Also the working directory, so that uploads stay out of the repo.
-    const directory = await mkdtemp(join(tmpdir(), 'nftbp-e2e-'));
+    const directory = await mkdtemp(join(tmpdir(), 'nnrtbp-e2e-'));
     cleanUps.push(() => rm(directory, { recursive: true, force: true }));
     // Has the picture of the sample admin.
     const picture = '40f6b7756228bd740dd93bac63709c50';
@@ -56,7 +56,7 @@ export async function startApi(env: Record<string, string> = {}): Promise<Runnin
     let database = env.TYPEORM_DATABASE;
     if (!database) {
       // A new name, so that this can only ever drop what it created.
-      database = `nftbp_e2e_${randomUUID().replaceAll('-', '')}`;
+      database = `nnrtbp_e2e_${randomUUID().replaceAll('-', '')}`;
       await runStatements([`CREATE DATABASE ${database}`]);
       cleanUps.push(() => runStatements([`DROP DATABASE ${database} WITH (FORCE)`]));
     }

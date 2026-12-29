@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds both images, starts them with Postgres under the compose project nftbp-smoke, checks that
+# Builds both images, starts them with Postgres under the compose project nnrtbp-smoke, checks that
 # they work together, and removes the containers, network and volumes again. The last line is
 # "smoke: ok". Needs curl and docker with compose.
 #
@@ -20,7 +20,7 @@ passed=
 # itself, so stopping it stops docker. Called directly, it would end this script.
 compose() {
   exec docker compose --project-directory "$root" -f "$root/docker-compose.yaml" \
-    -p nftbp-smoke --profile app "$@"
+    -p nnrtbp-smoke --profile app "$@"
 }
 
 # Ends the command that `within` started: asks it to stop, and kills it if it is still there 10 s
@@ -85,7 +85,7 @@ cleanup() {
   until within 120 compose down --volumes --remove-orphans --timeout 20; do
     tries=$((tries - 1))
     if [ "$tries" -le 0 ]; then
-      echo 'smoke: could not remove the nftbp-smoke project' >&2
+      echo 'smoke: could not remove the nnrtbp-smoke project' >&2
       [ "$status" -ne 0 ] || status=1
       break
     fi

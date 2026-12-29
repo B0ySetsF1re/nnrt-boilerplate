@@ -7,9 +7,8 @@
 
 ## Copy it
 
-Start with a clean history. The old one is long, belongs to the starter, and contains a file with secrets,
-`.env.production`, that was deleted later. **Never use a secret from it**, neither the key for the tokens
-(`PASSPORT_SECRET`) nor the database password. Terraform makes new ones for each environment.
+Start with a clean history, since the old one belongs to the starter. Terraform makes new secrets for each
+environment.
 
 ```sh
 git clone --depth 1 <address of this repository> my-project
@@ -39,9 +38,9 @@ git commit -m "chore: start from the starter"
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `package.json`                                                                      | `name`, `author`, `homepage`, `repository`, `version`             |
 | `apps/api/package.json`, `apps/web/package.json`, `packages/contracts/package.json` | `version`, the same as in `package.json`                          |
-| `apps/api/src/app.setup.ts`, `apps/api/src/app.setup.spec.ts`                       | `nft-boilerplate API`, the title of the API docs and its test     |
-| `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`                                  | `nft-boilerplate`, the title and heading of the page              |
-| Every `app_local`: `git grep app_local`                                             | The local database, so that two projects can't empty each other's |
+| `apps/api/src/app.setup.ts`, `apps/api/src/app.setup.spec.ts`                       | `nnrt-boilerplate API`, the title of the API docs and its test    |
+| `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`                                  | `nnrt-boilerplate`, the title and heading of the page             |
+| Every `nnrt_local`: `git grep nnrt_local`                                           | The local database, so that two projects can't empty each other's |
 | `.github/CODEOWNERS`                                                                | Who must review infrastructure and workflows                      |
 | `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md` | They still ask about Nest                                         |
 | `CHANGELOG.md`                                                                      | Empty it. `CD` fills it                                           |
@@ -54,12 +53,12 @@ The name on AWS is separate: `project` in the bootstrap step and the GitHub vari
 [aws-setup.md](aws-setup.md).
 
 These can stay: the package names `@repo/api`, `@repo/web` and `@repo/contracts`, which nobody outside sees, and
-`nftbp` in the names of test databases, folders and containers.
+`nnrtbp` in the names of test databases, folders and containers.
 
 Search for what is left:
 
 ```sh
-git grep -n -i "nft-boilerplate" -- ':!package-lock.json'
+git grep -n -i "nnrt-boilerplate" -- ':!package-lock.json'
 ```
 
 Then run `npm test`, with Postgres running (see [README.md](../README.md)).

@@ -56,7 +56,7 @@ export function configureApp(app: NestNodeApplication): NestNodeApplication {
   if (config.getMode(ConfigMode.production)) app.enableShutdownHooks();
   if (readFlag(config, 'SWAGGER_MODULE')) {
     const document = new DocumentBuilder()
-      .setTitle('nft-boilerplate API')
+      .setTitle('nnrt-boilerplate API')
       .setVersion(config.getString('APP_VERSION', 'dev'))
       .addBearerAuth()
       .build();

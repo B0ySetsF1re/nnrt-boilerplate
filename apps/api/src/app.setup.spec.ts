@@ -199,7 +199,7 @@ describe('configureApp', () => {
     await start({ SWAGGER_MODULE: 'true', APP_VERSION: '1.10' });
     expect((await fetch(`${origin}/api/docs`)).status).toBe(200);
     const document = await (await fetch(`${origin}/api/docs-json`)).json();
-    expect(document.info).toMatchObject({ title: 'nft-boilerplate API', version: '1.10' });
+    expect(document.info).toMatchObject({ title: 'nnrt-boilerplate API', version: '1.10' });
     expect(Object.keys(document.paths)).toContain('/api/v1/things');
   });
 
