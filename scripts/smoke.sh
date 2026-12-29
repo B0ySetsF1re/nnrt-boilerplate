@@ -14,10 +14,30 @@ web="http://127.0.0.1:$WEB_PORT"
 api="http://127.0.0.1:$API_PORT/api/v1"
 root=$(cd "$(dirname "$0")/.." && pwd)
 child=
+passed=
 
+# Only to be run through `within`: the exec makes the subshell that `within` starts into docker
+# itself, so stopping it stops docker. Called directly, it would end this script.
 compose() {
-  docker compose --project-directory "$root" -f "$root/docker-compose.yaml" \
+  exec docker compose --project-directory "$root" -f "$root/docker-compose.yaml" \
     -p nftbp-smoke --profile app "$@"
+}
+
+# Ends the command that `within` started: asks it to stop, and kills it if it is still there 10 s
+# later. The docker CLI runs compose as a process of its own, which has to be killed with it.
+stop_child() {
+  kill "$child" 2>/dev/null || true
+  grace=10
+  while kill -0 "$child" 2>/dev/null && [ "$grace" -gt 0 ]; do
+    sleep 1
+    grace=$((grace - 1))
+  done
+  if kill -0 "$child" 2>/dev/null; then
+    pkill -KILL -P "$child" 2>/dev/null || true
+    kill -9 "$child" 2>/dev/null || true
+  fi
+  wait "$child" 2>/dev/null || true
+  child=
 }
 
 # within SECONDS COMMAND...: runs the command and stops it if it takes longer. macOS has no
@@ -30,9 +50,7 @@ within() {
   while kill -0 "$child" 2>/dev/null; do
     if [ "$left" -le 0 ]; then
       echo "smoke: timed out: $*" >&2
-      kill "$child" 2>/dev/null || true
-      wait "$child" || true
-      child=
+      stop_child
       return 124
     fi
     sleep 1
@@ -51,9 +69,10 @@ cleanup() {
   # A second Ctrl+C must not leave containers behind.
   trap '' INT TERM HUP
   set +e
-  if [ -n "$child" ]; then
-    kill "$child" 2>/dev/null
-    wait "$child" 2>/dev/null
+  [ -z "$child" ] || stop_child
+  # The shell can end early with 0, as macOS's bash does on an unset variable.
+  if [ "$status" -eq 0 ] && [ -z "$passed" ]; then
+    status=1
   fi
   # 129 and above: interrupted, so there is no failure to explain.
   if [ "$status" -ne 0 ] && [ "$status" -lt 129 ]; then
@@ -123,8 +142,11 @@ within 240 compose up -d --wait --wait-timeout 180
 expect_page ok
 expect_post 201 /auth/signup \
   '{"role":"USER","firstName":"Smoke","lastName":"Test","email":"smoke@e.mail","password":"password1"}'
+# Signing in works, so the refusal below is about the account.
+expect_post 201 /auth/signin '{"email":"smoke@e.mail","password":"password1"}'
 # The sample admin is for local development. It must not exist here.
 expect_post 401 /auth/signin '{"email":"example@e.mail","password":"password"}'
 
 within 60 compose stop --timeout 20 api
 expect_page unavailable
+passed=yes

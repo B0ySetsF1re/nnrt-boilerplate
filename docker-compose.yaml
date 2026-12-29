@@ -20,6 +20,9 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    # Node ignores SIGTERM as PID 1 until the app has started and listens for it. With an init
+    # process in front, it stops during start-up too.
+    init: true
     ports:
       - '127.0.0.1:${API_PORT:-8080}:8080'
     depends_on:

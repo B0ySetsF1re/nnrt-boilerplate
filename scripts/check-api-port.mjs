@@ -6,8 +6,12 @@ const port = Number(process.env.PORT || 8080);
 
 const taken = await new Promise((resolve) => {
   const socket = connect(port, 'localhost');
-  socket.on('connect', () => resolve(true)).on('error', () => resolve(false));
-  socket.on('connect', () => socket.end());
+  socket
+    .on('connect', () => {
+      socket.end();
+      resolve(true);
+    })
+    .on('error', () => resolve(false));
 });
 if (taken) {
   console.error(`Port ${port}, which the API needs, is already in use.`);

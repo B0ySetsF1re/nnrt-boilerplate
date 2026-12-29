@@ -36,7 +36,9 @@ RUN node --input-type=module -e "\
   if (!response.ok) throw new Error(url + ' answered ' + response.status); \
   const pem = await response.text(); \
   const blocks = pem.match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) ?? []; \
+  const begun = pem.split('-----BEGIN CERTIFICATE-----').length - 1; \
   if (blocks.length === 0) throw new Error('No certificates at ' + url); \
+  if (blocks.length !== begun) throw new Error('A certificate is cut short at ' + url); \
   for (const block of blocks) new X509Certificate(block); \
   mkdirSync('/certs'); \
   writeFileSync('/certs/rds.pem', pem); \
