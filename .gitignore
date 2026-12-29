@@ -37,9 +37,10 @@ logs
 !.vscode/launch.json
 !.vscode/extensions.json
 
-# Local environment overrides
-.env
-.env*.local
+# Settings, which can hold secrets. The examples and the tests' settings hold none.
+.env*
+!.env.example
+!.env.test
 bpn.env
 
 # Terraform

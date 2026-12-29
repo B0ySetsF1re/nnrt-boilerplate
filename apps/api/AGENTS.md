@@ -28,7 +28,7 @@ common jobs are `.claude/skills/add-api-module/SKILL.md` and `.claude/skills/cre
 - **Column names from a client** go through `applyQueryOptions`, never into a query string.
 - **Settings**: read secrets and other text with `ConfigService.getString`, since `get` turns digits into
   a number, and on/off settings with `readFlag`. A new variable goes into `.env.example`,
-  `.env.development`, `.env.test`, `docker-compose.yaml`, `infra/ecs.tf`, the test
+  `.env.test`, `docker-compose.yaml`, `infra/ecs.tf`, the test
   `api_container` in `infra/tests/environment.tftest.hcl`, and the table in `SPEC.md`.
 - `strict` is off here, unlike in the rest of the repo.
 - `src/metadata.ts` is generated for Swagger by the build. Don't edit or commit it.

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "dev": "next dev --port 3000",
+    "dev": "node ../../scripts/create-env.mjs && next dev --port 3000",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit"
   },

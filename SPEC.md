@@ -176,8 +176,9 @@ This starter has no migrations, so **production can't be deployed yet**: `CD` st
 
 ## Settings
 
-Environment variables win over the file `apps/api/.env.<NODE_ENV>`. Those files are committed and hold only
-local values. Deployed values are in `infra/ecs.tf`.
+Environment variables win over the file `apps/api/.env.<NODE_ENV>`. Locally that is `.env.development`, which
+`npm run dev` copies from `.env.example` when it is missing; git ignores it. `.env.test` is committed and holds no
+secrets. Deployed values are in `infra/ecs.tf`.
 
 | API                                                                    | Local                                         | Deployed                    | What                                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- |

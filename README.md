@@ -25,6 +25,9 @@ Without mise's shell setup, put `mise exec --` in front of the `npm` commands.
 - http://localhost:3000/api/docs: the API's endpoints, to try out.
 - Sign in as `example@e.mail` with the password `password`. This admin exists only on your machine.
 
+The first start copies `.env.example` to `.env.development` in `apps/api` and `apps/web`. Git ignores the copies: change your
+local settings there.
+
 **Every start or reload of the API empties the local database.** Stop with Ctrl+C. Postgres keeps running until
 `docker compose down -v`, which also deletes its data.
 

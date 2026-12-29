@@ -54,7 +54,7 @@ jobs:
         run: npm run db:check -w @repo/api
         env:
           # The same as in infra/ecs.tf: the cache has a table of its own. The rest of the settings
-          # comes from apps/api/.env.development.
+          # comes from apps/api/.env.example.
           TYPEORM_CACHE: 'true'
           TYPEORM_LOGGING: 'false'
 

@@ -93,7 +93,7 @@ describe('local settings', () => {
     expect(compose).toContain("- '127.0.0.1:${POSTGRES_PORT:-5432}:5432'");
   });
 
-  it.each(['development', 'test', 'example'])(
+  it.each(['example', 'test'])(
     'should name that address and a database of this project in .env.%s',
     (name) => {
       const env = parse(read(`apps/api/.env.${name}`));

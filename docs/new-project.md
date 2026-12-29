@@ -78,8 +78,8 @@ admin, which only exists locally.
 
 | File                                 | Change                                                                                              |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `apps/api/.env.development`          | `TYPEORM_SYNCHRONIZE=false`, `TYPEORM_MIGRATIONS_RUN=true`                                          |
-| `apps/api/.env.example`              | the same                                                                                            |
+| `apps/api/.env.example`              | `TYPEORM_SYNCHRONIZE=false`, `TYPEORM_MIGRATIONS_RUN=true`                                          |
+| `apps/api/.env.development`          | the same. Git ignores this file, so everybody changes their own                                     |
 | `docker-compose.yaml`                | the same two for `api`                                                                              |
 | `infra/envs/dev.tfvars`              | `auto_sync = false`                                                                                 |
 | `infra/tests/environment.tftest.hcl` | in `run "dev"`: `TYPEORM_SYNCHRONIZE = "false"`, `TYPEORM_MIGRATIONS_RUN = "true"`, and the message |

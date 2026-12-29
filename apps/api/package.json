@@ -6,15 +6,15 @@
   "scripts": {
     "build": "nest build",
     "start": "NODE_ENV=${NODE_ENV:-production} node dist/main.js",
-    "dev": "test -f src/metadata.ts || nest build; NODE_ENV=development nest start --watch",
+    "dev": "node ../../scripts/create-env.mjs && { test -f src/metadata.ts || nest build || true; } && NODE_ENV=development nest start --watch",
     "test": "NODE_ENV=test vitest run",
     "test:e2e": "npm run build -w @repo/contracts && npm run build && NODE_ENV=test vitest run --config vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit",
-    "migration:generate": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:generate -d dist/database/data-source.js",
-    "migration:run": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
-    "migration:revert": "npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
-    "db:check": "NODE_ENV=${NODE_ENV:-development} scripts/check-migrations.sh",
-    "user:promote": "NODE_ENV=${NODE_ENV:-development} node dist/cli/promote-user.js"
+    "migration:generate": "node ../../scripts/create-env.mjs && npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:generate -d dist/database/data-source.js",
+    "migration:run": "node ../../scripts/create-env.mjs && npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:run -d dist/database/data-source.js",
+    "migration:revert": "node ../../scripts/create-env.mjs && npm run build -w @repo/contracts && npm run build && NODE_ENV=${NODE_ENV:-development} typeorm migration:revert -d dist/database/data-source.js",
+    "db:check": "node ../../scripts/create-env.mjs && NODE_ENV=${NODE_ENV:-development} scripts/check-migrations.sh",
+    "user:promote": "node ../../scripts/create-env.mjs && NODE_ENV=${NODE_ENV:-development} node dist/cli/promote-user.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1198.0",
