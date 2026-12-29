@@ -15,27 +15,34 @@ export interface DatabaseStartup {
 /** Any number works, as long as every instance of the app uses the same one. */
 const STARTUP_LOCK = 1615673396368;
 
-/** Reads the startup steps, and refuses the ones that could destroy deployed data. */
+/**
+ * Reads the startup steps, and refuses the ones that could destroy deployed data. Only an exact
+ * NODE_ENV without a DEPLOY_ENV counts as local, so a missing or mistyped value is treated as
+ * deployed.
+ */
 export function readStartup(config: ConfigService): DatabaseStartup {
   const drop = readFlag(config, 'TYPEORM_DROP_SCHEMA');
   const sync = readFlag(config, 'TYPEORM_SYNCHRONIZE');
   const migrate = readFlag(config, 'TYPEORM_MIGRATIONS_RUN');
-  const production = config.getMode(ConfigMode.production);
+  const deployEnv = config.getString('DEPLOY_ENV', '');
+  const local =
+    deployEnv === '' && (config.getMode(ConfigMode.development) || config.getMode(ConfigMode.test));
 
-  if (production && drop) {
-    throw new Error('TYPEORM_DROP_SCHEMA must be false when NODE_ENV is production');
-  }
-  if (production && sync && config.get<string>('DEPLOY_ENV', '') !== 'dev') {
-    throw new Error(
-      'TYPEORM_SYNCHRONIZE must be false when NODE_ENV is production, unless DEPLOY_ENV is dev',
-    );
-  }
   if (sync && migrate) {
     throw new Error('Turn on only one of TYPEORM_SYNCHRONIZE and TYPEORM_MIGRATIONS_RUN');
   }
+  if (drop && !local) {
+    throw new Error(
+      'TYPEORM_DROP_SCHEMA is for local use: NODE_ENV must be development or test, and DEPLOY_ENV unset',
+    );
+  }
+  if (sync && !local && deployEnv !== 'dev') {
+    throw new Error(
+      'TYPEORM_SYNCHRONIZE needs DEPLOY_ENV=dev, or a local app: NODE_ENV development or test, and DEPLOY_ENV unset',
+    );
+  }
 
-  const sampleAdmin = config.getMode(ConfigMode.development) || config.getMode(ConfigMode.test);
-  return { drop, sync, migrate, sampleAdmin };
+  return { drop, sync, migrate, sampleAdmin: local };
 }
 
 /**

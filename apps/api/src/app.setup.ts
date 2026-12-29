@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/filters/index.js';
 import { trustProxyHops } from './common/http/trust-proxy.js';
 import { TransformInterceptor } from './common/interceptors/index.js';
-import { ConfigMode, ConfigService } from './config/index.js';
+import { ConfigMode, ConfigService, readFlag } from './config/index.js';
 
 /** The HTTP adapter has to exist before the app, so its settings can't be in `configureApp`. */
 export function createAdapter(config: ConfigService): NodeAdapter {
@@ -28,7 +28,7 @@ export function configureApp(app: NestNodeApplication): NestNodeApplication {
   );
   app.setGlobalPrefix(config.get<string>('PREFIX'));
   app.enableCors({
-    credentials: config.get<boolean>('CORS_CREDENTIALS'),
+    credentials: readFlag(config, 'CORS_CREDENTIALS'),
     origin: config.get<string[]>('CORS_ORIGIN'),
   });
   // 1 MiB, as in the old app; the adapter's default is 100 kB. After CORS, so that a browser can
@@ -49,10 +49,10 @@ export function configureApp(app: NestNodeApplication): NestNodeApplication {
   app.useGlobalInterceptors(new TransformInterceptor());
 
   if (config.getMode(ConfigMode.production)) app.enableShutdownHooks();
-  if (config.get('SWAGGER_MODULE')) {
+  if (readFlag(config, 'SWAGGER_MODULE')) {
     const document = new DocumentBuilder()
       .setTitle('nft-boilerplate API')
-      .setVersion(config.get('APP_VERSION', 'dev'))
+      .setVersion(config.getString('APP_VERSION', 'dev'))
       .addBearerAuth()
       .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, document));

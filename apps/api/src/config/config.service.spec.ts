@@ -98,6 +98,15 @@ describe('ConfigService - Methods', () => {
     });
   });
 
+  describe('getString with a fallback', () => {
+    it('should be return it for a missing or empty variable only', () => {
+      process.env.MOCK_EMPTY = '';
+      expect(service.getString('MOCK_TYPE_ERROR', 'none')).toBe('none');
+      expect(service.getString('MOCK_EMPTY', '')).toBe('');
+      expect(service.getString('MOCK_NUMBER', 'none')).toBe('123456');
+    });
+  });
+
   describe('get', () => {
     it('should be return boolean value', () => {
       expect(service.get('MOCK_BOOLEAN')).toBe(false);

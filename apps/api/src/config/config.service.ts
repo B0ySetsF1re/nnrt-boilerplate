@@ -41,12 +41,13 @@ export class ConfigService {
   /**
    * Method for getting text exactly as it is in the environment. `get` would turn a password of
    * digits into a number
-   * @param  key The key in the environment variable object must be a string
-   * @return     Returns the value of the variable, unparsed
+   * @param  key      The key in the environment variable object must be a string
+   * @param  fallback Returned for a missing or empty variable. Without it, that is an error
+   * @return          Returns the value of the variable, unparsed
    */
-  public getString(key: string): string {
-    const variable = process.env[key];
-    if (!variable) throw TypeError(`The ${key} cannot be undefined`);
+  public getString(key: string, fallback?: string): string {
+    const variable = process.env[key] || fallback;
+    if (variable === undefined) throw TypeError(`The ${key} cannot be undefined`);
     return variable;
   }
 

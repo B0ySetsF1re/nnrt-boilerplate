@@ -79,6 +79,51 @@ describe('readStartup', () => {
     });
   });
 
+  // Everything that isn't clearly a local app must count as deployed.
+  describe.each([
+    ['unset', 'prod', undefined],
+    ['"prod"', 'prod', 'prod'],
+    ['"Production"', 'prod', 'Production'],
+    ['"production" with quotes in the value', 'prod', '"production"'],
+    ['"production " with a space', 'prod', 'production '],
+    ['"development"', 'prod', 'development'],
+    ['"test"', 'prod', 'test'],
+    ['unset', undefined, undefined],
+  ])('NODE_ENV %s, DEPLOY_ENV %s', (_, DEPLOY_ENV, NODE_ENV) => {
+    it.each(['TYPEORM_DROP_SCHEMA', 'TYPEORM_SYNCHRONIZE'])('should refuse %s', (key) => {
+      expect(() => readStartup(env({ NODE_ENV, DEPLOY_ENV, [key]: 'true' }))).toThrow(
+        new RegExp(key),
+      );
+    });
+
+    it('should not add the sample admin', () => {
+      expect(readStartup(env({ NODE_ENV, DEPLOY_ENV })).sampleAdmin).toBe(false);
+    });
+  });
+
+  it.each(['DEV', 'dev ', '"dev"'])('should not take DEPLOY_ENV %j for dev', (DEPLOY_ENV) => {
+    expect(() =>
+      readStartup(env({ NODE_ENV: 'production', DEPLOY_ENV, TYPEORM_SYNCHRONIZE: 'true' })),
+    ).toThrow(/TYPEORM_SYNCHRONIZE/);
+  });
+
+  it('should treat development as deployed when DEPLOY_ENV is dev', () => {
+    const deployed = { NODE_ENV: 'development', DEPLOY_ENV: 'dev', TYPEORM_SYNCHRONIZE: 'true' };
+    expect(readStartup(env(deployed))).toEqual({
+      drop: false,
+      sync: true,
+      migrate: false,
+      sampleAdmin: false,
+    });
+    expect(() => readStartup(env({ ...deployed, TYPEORM_DROP_SCHEMA: 'true' }))).toThrow(
+      /TYPEORM_DROP_SCHEMA/,
+    );
+  });
+
+  it('should treat an empty DEPLOY_ENV as unset', () => {
+    expect(readStartup(env({ NODE_ENV: 'test', DEPLOY_ENV: '', ...LOCAL })).drop).toBe(true);
+  });
+
   it('should do nothing by default', () => {
     expect(readStartup(env({}))).toEqual({
       drop: false,

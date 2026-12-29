@@ -60,11 +60,10 @@ describe('configureApp', () => {
       imports: [ConfigModule],
       controllers: [ThingsController],
     }).compile();
-    app = configureApp(
-      module.createNestApplication<NestNodeApplication>(createAdapter(new ConfigService()), {
-        logger: false,
-      }),
-    );
+    app = module.createNestApplication<NestNodeApplication>(createAdapter(new ConfigService()), {
+      logger: false,
+    });
+    configureApp(app);
     await app.listen(0, '127.0.0.1');
     origin = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
   };
@@ -187,16 +186,25 @@ describe('configureApp', () => {
   });
 
   it('should serve the API docs outside the prefix', async () => {
-    await start({ SWAGGER_MODULE: 'true', APP_VERSION: '1.2.3' });
+    await start({ SWAGGER_MODULE: 'true', APP_VERSION: '1.10' });
     expect((await fetch(`${origin}/api/docs`)).status).toBe(200);
     const document = await (await fetch(`${origin}/api/docs-json`)).json();
-    expect(document.info).toMatchObject({ title: 'nft-boilerplate API', version: '1.2.3' });
+    expect(document.info).toMatchObject({ title: 'nft-boilerplate API', version: '1.10' });
     expect(Object.keys(document.paths)).toContain('/api/v1/things');
   });
 
-  it('should leave the docs out when they are off', async () => {
-    await start({ SWAGGER_MODULE: 'false' });
+  it.each(['false', ''])('should leave the docs out when SWAGGER_MODULE is %j', async (value) => {
+    await start({ SWAGGER_MODULE: value });
     expect((await fetch(`${origin}/api/docs`)).status).toBe(404);
+  });
+
+  it.each([
+    ['SWAGGER_MODULE', 'False'],
+    ['SWAGGER_MODULE', 'no'],
+    ['CORS_CREDENTIALS', 'False'],
+    ['CORS_CREDENTIALS', 'no'],
+  ])('should refuse to start with %s=%s', async (key, value) => {
+    await expect(start({ [key]: value })).rejects.toThrow(`${key} must be true or false`);
   });
 
   it.each([
