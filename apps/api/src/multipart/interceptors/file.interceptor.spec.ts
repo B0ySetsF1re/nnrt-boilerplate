@@ -51,7 +51,18 @@ describe.each(['local', 's3'])('FileInterceptor: %s', (driver) => {
     });
     return { status: response.status, body: await response.json() };
   };
-  const nothingStored = () => vi.waitFor(() => expect(app.stored()).toEqual([]));
+  /**
+   * For requests that are answered, or given up, before the app is done with their files. An empty
+   * store isn't enough then: a file may still be about to appear, also in the middle of the next test
+   */
+  const nothingStored = () =>
+    vi.waitFor(
+      () => {
+        expect(app.working()).toBe(0);
+        expect(app.stored()).toEqual([]);
+      },
+      { timeout: 4000 },
+    );
 
   beforeAll(async () => {
     app = await startMultipartApp(driver, s3);

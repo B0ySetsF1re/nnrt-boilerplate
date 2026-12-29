@@ -82,6 +82,8 @@ export interface MultipartApp {
   readonly origin: string;
   /** The names of the stored files. */
   readonly stored: () => string[];
+  /** How many files the app is storing or removing. It may answer before it is done with them. */
+  readonly working: () => number;
   readonly clear: () => void;
   /** How many clients are connected. */
   readonly clients: () => Promise<number>;
@@ -124,6 +126,7 @@ export async function startMultipartApp(
   const app = module.createNestApplication<NestNodeApplication>(createAdapter(config), {
     logger: false,
   });
+  const working = countCalls(app.get(StorageService));
   await configureApp(app).listen(0, '127.0.0.1');
 
   const server: Server = app.getHttpServer();
@@ -131,6 +134,7 @@ export async function startMultipartApp(
   return {
     origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`,
     stored,
+    working,
     clear: () => {
       if (driver === 's3') s3.objects.clear();
       else for (const name of stored()) rmSync(join(destination, name));
@@ -143,4 +147,22 @@ export async function startMultipartApp(
       vi.unstubAllEnvs();
     },
   };
+}
+
+/** Counts the calls that store or remove a file and haven't finished. */
+function countCalls(storage: StorageService): () => number {
+  let calls = 0;
+  const count = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => {
+    return async (...args: A): Promise<R> => {
+      calls++;
+      try {
+        return await call.apply(storage, args);
+      } finally {
+        calls--;
+      }
+    };
+  };
+  storage.createOne = count(storage.createOne);
+  storage.deleteOne = count(storage.deleteOne);
+  return () => calls;
 }
