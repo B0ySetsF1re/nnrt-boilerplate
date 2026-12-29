@@ -21,7 +21,10 @@ import { AppController } from './app.controller.js';
     TerminusModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => [throttleOptions(config)],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [throttleOptions(config)],
+        errorMessage: 'Too Many Requests',
+      }),
     }),
     MultipartModule.registerAsync({
       useFactory: (config: ConfigService) => ({

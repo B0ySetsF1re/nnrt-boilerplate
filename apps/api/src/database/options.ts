@@ -19,6 +19,8 @@ export function dataSourceOptions(config: ConfigService): DataSourceOptions {
     username: config.getString('TYPEORM_USERNAME'),
     password: config.getString('TYPEORM_PASSWORD'),
     database: config.getString('TYPEORM_DATABASE'),
+    // Without a limit, a server that doesn't answer at all would keep every request waiting.
+    connectTimeoutMS: 10_000,
     ssl: readFlag(config, 'TYPEORM_SSL') && {
       ca: readFileSync(config.getString('TYPEORM_SSL_CA'), 'utf8'),
       rejectUnauthorized: true,

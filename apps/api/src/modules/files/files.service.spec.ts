@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { NodeResponse } from '@nestjs/platform-node';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
@@ -341,18 +347,15 @@ describe('FilesService', () => {
         await expect(service.selectAll(undefined, { id: undefined })).rejects.toThrow();
       });
 
-      it('should log an outage in both reads, and answer as before', async () => {
+      it('should log an outage in both reads, and answer 503', async () => {
         const outage = Object.assign(new Error('Connection terminated'), { code: 'ECONNRESET' });
         vi.spyOn(module.get(DataSource), 'createQueryRunner').mockImplementation(() => {
           throw outage;
         });
         const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-        await expect(service.selectAll()).rejects.toEqual(
-          new NotFoundException(ErrorTypeEnum.FILES_NOT_FOUND),
-        );
-        await expect(service.selectOne({ id: randomUUID() })).rejects.toEqual(
-          new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND),
-        );
+        const unavailable = new ServiceUnavailableException(ErrorTypeEnum.SERVICE_UNAVAILABLE);
+        await expect(service.selectAll()).rejects.toEqual(unavailable);
+        await expect(service.selectOne({ id: randomUUID() })).rejects.toEqual(unavailable);
         const message = 'Error ECONNRESET: Connection terminated';
         expect(log.mock.calls).toEqual([[message], [message]]);
       });

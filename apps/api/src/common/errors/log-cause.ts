@@ -20,7 +20,7 @@ export function logCause(logger: Logger, error: unknown): void {
   logger.error([[error.name, code].filter(Boolean).join(' '), message].filter(Boolean).join(': '));
 }
 
-function codeOf(error: unknown): string {
+export function codeOf(error: unknown): string {
   const { code } = (error ?? {}) as { code?: unknown };
   return typeof code === 'string' ? code : '';
 }

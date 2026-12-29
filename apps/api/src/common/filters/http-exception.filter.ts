@@ -13,7 +13,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<NodeResponse>();
     const statusCode = exception.getStatus();
-    const { message, error } = exception.getResponse() as Record<string, any>;
+    // The answer of some exceptions, such as the rate limit's, has no message of its own.
+    const { message = exception.message, error } = exception.getResponse() as Record<string, any>;
     return response.status(statusCode).send({ error, statusCode, message: [].concat(message) });
   }
 }

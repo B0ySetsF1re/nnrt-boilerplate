@@ -1,4 +1,9 @@
-import { type ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  type ExecutionContext,
+  ForbiddenException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ErrorTypeEnum, UserRoleEnum } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +45,16 @@ describe('JwtAuthGuard', () => {
         expect(received).toBeInstanceOf(UnauthorizedException);
         expect(received).toEqual(error);
       }
+    });
+
+    it('should pass on that the user could not be read, and no other error', () => {
+      const handle = (error: Error) => () =>
+        new JwtAuthGuard(new Reflector()).handleRequest(error, null, null, ctx);
+      const unavailable = new ServiceUnavailableException(ErrorTypeEnum.SERVICE_UNAVAILABLE);
+      expect(handle(unavailable)).toThrow(unavailable);
+      expect(handle(new Error())).toThrow(
+        new UnauthorizedException(ErrorTypeEnum.AUTH_UNAUTHORIZED),
+      );
     });
 
     it('should be return forbidden exception', () => {

@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import {
   Injectable,
   ForbiddenException,
+  ServiceUnavailableException,
   UnauthorizedException,
   type ExecutionContext,
 } from '@nestjs/common';
@@ -36,6 +37,8 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     info: Error,
     ctx: ExecutionContext,
   ): UserEntity | any {
+    // Not the client's fault: the token may be fine, but its user couldn't be read.
+    if (err instanceof ServiceUnavailableException) throw err;
     if (info) throw new UnauthorizedException(ErrorTypeEnum.AUTH_INVALID_TOKEN);
     if (!user) throw new UnauthorizedException(ErrorTypeEnum.AUTH_UNAUTHORIZED);
 

@@ -24,6 +24,11 @@ export enum ErrorTypeEnum {
   USER_ALREADY_EXIST = 'USER_ALREADY_EXISTS',
   USERS_NOT_FOUND = 'USERS_NOT_FOUND',
   USER_NOT_FOUND = 'USER_NOT_FOUND',
+
+  /**
+   * Any endpoint that needs the database, while it can't be reached
+   */
+  SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE',
 }
 
 export enum UserRoleEnum {
@@ -41,7 +46,7 @@ export interface ApiError {
   error?: string | Record<string, { status: string }>;
   statusCode: number;
   /** A text for an unexpected error and for an upload that isn't multipart, and else a list. */
-  message: string | (string | null)[];
+  message: string | string[];
 }
 
 export interface Paginated<T> {

@@ -11,7 +11,7 @@ import {
   type SelectQueryBuilder,
 } from 'typeorm';
 
-import { logCause } from '../../common/errors/index.js';
+import { databaseFailure } from '../../common/errors/index.js';
 import { type QueryOptions, applyQueryOptions } from '../../common/query/apply-query-options.js';
 
 import { FileEntity } from '../files/entities/index.js';
@@ -49,8 +49,11 @@ export class UsersService {
   ): Promise<UserEntity> {
     const entity = this.userEntityRepository.create(entityLike);
     const { id } = await this.userEntityRepository.save(entity, options).catch((error) => {
-      logCause(this.logger, error);
-      throw new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
+      throw databaseFailure(
+        this.logger,
+        error,
+        new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST),
+      );
     });
 
     return this.selectOne({ id }, { loadEagerRelations: true });
@@ -92,8 +95,11 @@ export class UsersService {
       .getManyAndCount()
       .then((data) => new PaginationUsersDto(data))
       .catch((error) => {
-        logCause(this.logger, error);
-        throw new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND);
+        throw databaseFailure(
+          this.logger,
+          error,
+          new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND),
+        );
       });
   }
 
@@ -112,8 +118,11 @@ export class UsersService {
       .where(conditions)
       .getOneOrFail()
       .catch((error) => {
-        logCause(this.logger, error);
-        throw new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
+        throw databaseFailure(
+          this.logger,
+          error,
+          new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND),
+        );
       });
   }
 
@@ -136,8 +145,11 @@ export class UsersService {
 
     const entity = this.userEntityRepository.merge(mergeIntoEntity, entityLike);
     const { id } = await this.userEntityRepository.save(entity, options).catch((error) => {
-      logCause(this.logger, error);
-      throw new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
+      throw databaseFailure(
+        this.logger,
+        error,
+        new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST),
+      );
     });
 
     return this.selectOne({ id }, { loadEagerRelations: true });
@@ -154,8 +166,11 @@ export class UsersService {
   ): Promise<UserEntity> {
     const entity = await this.selectOne(conditions);
     return this.userEntityRepository.remove(entity, options).catch((error) => {
-      logCause(this.logger, error);
-      throw new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
+      throw databaseFailure(
+        this.logger,
+        error,
+        new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND),
+      );
     });
   }
 
@@ -166,7 +181,11 @@ export class UsersService {
    */
   private async ownsFile(ownerId: string, id?: string): Promise<boolean> {
     if (!id) return false;
-    return this.userEntityRepository.manager.existsBy(FileEntity, { id, owner: { id: ownerId } });
+    return this.userEntityRepository.manager
+      .existsBy(FileEntity, { id, owner: { id: ownerId } })
+      .catch((error) => {
+        throw databaseFailure(this.logger, error, error);
+      });
   }
 
   /**

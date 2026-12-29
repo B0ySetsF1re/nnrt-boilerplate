@@ -19,7 +19,7 @@ import {
 } from 'typeorm';
 
 import type { FindManyOptionsDto } from '../../common/dto/index.js';
-import { logCause } from '../../common/errors/index.js';
+import { databaseFailure } from '../../common/errors/index.js';
 import { type QueryOptions, applyQueryOptions } from '../../common/query/apply-query-options.js';
 import { StorageService } from '../../multipart/index.js';
 
@@ -64,9 +64,13 @@ export class FilesService {
     const owner = { id, role };
     const entity = this.fileEntityRepository.create({ ...entityLike, owner });
     return this.fileEntityRepository.save(entity, options).catch(async (error) => {
-      logCause(this.logger, error);
+      const answer = databaseFailure(
+        this.logger,
+        error,
+        new ConflictException(ErrorTypeEnum.FILE_ALREADY_EXIST),
+      );
       await this.removeStored(entityLike.filename);
-      throw new ConflictException(ErrorTypeEnum.FILE_ALREADY_EXIST);
+      throw answer;
     });
   }
 
@@ -109,8 +113,11 @@ export class FilesService {
       const result = await qb.getMany();
       return new PaginationFilesDto([result, await qb.getCount()]);
     } catch (error) {
-      logCause(this.logger, error);
-      throw new NotFoundException(ErrorTypeEnum.FILES_NOT_FOUND);
+      throw databaseFailure(
+        this.logger,
+        error,
+        new NotFoundException(ErrorTypeEnum.FILES_NOT_FOUND),
+      );
     }
   }
 
@@ -127,8 +134,11 @@ export class FilesService {
       .where(conditions)
       .getOneOrFail()
       .catch((error) => {
-        logCause(this.logger, error);
-        throw new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND);
+        throw databaseFailure(
+          this.logger,
+          error,
+          new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND),
+        );
       });
   }
 
@@ -146,8 +156,11 @@ export class FilesService {
   ): Promise<FileEntity> {
     const entity = await this.selectOne({ ...conditions, owner: { id: owner.id } });
     const removed = await this.fileEntityRepository.remove(entity, options).catch((error) => {
-      logCause(this.logger, error);
-      throw new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND);
+      throw databaseFailure(
+        this.logger,
+        error,
+        new NotFoundException(ErrorTypeEnum.FILE_NOT_FOUND),
+      );
     });
     await this.removeStored(entity.filename);
     return removed;

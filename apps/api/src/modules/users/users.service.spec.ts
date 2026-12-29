@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { instanceToInstance, plainToClassFromExist, plainToInstance } from 'class-transformer';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -65,6 +70,8 @@ describe('UsersService', () => {
     afterEach(() => vi.restoreAllMocks());
 
     const outage = Object.assign(new Error('Connection terminated'), { code: 'ECONNRESET' });
+    const broken = new TypeError('x is undefined');
+    const unavailable = new ServiceUnavailableException(ErrorTypeEnum.SERVICE_UNAVAILABLE);
     const logged = async (work: () => Promise<unknown>, answer: Error): Promise<string[]> => {
       const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       try {
@@ -90,26 +97,34 @@ describe('UsersService', () => {
       ]);
     });
 
-    it('should log an outage in every method, and answer as before', async () => {
+    it.each([
+      ['an outage, and answer 503', 'Error ECONNRESET: Connection terminated', outage],
+      ['another failure, and answer as before', 'TypeError: x is undefined', broken],
+    ])('should log in every method %s', async (_, message, error) => {
       const { userEntityRepository: repository } = service;
       const user = await service.createOne({ ...expected, id: undefined, email: 'out@e.mail' });
-      const notFound = new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND);
-      const taken = new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST);
-      const message = 'Error ECONNRESET: Connection terminated';
+      const answer = (usual: Error) => (error === outage ? unavailable : usual);
+      const notFound = answer(new NotFoundException(ErrorTypeEnum.USER_NOT_FOUND));
+      const taken = answer(new ConflictException(ErrorTypeEnum.USER_ALREADY_EXIST));
 
-      vi.spyOn(repository, 'save').mockRejectedValue(outage);
+      vi.spyOn(repository, 'save').mockRejectedValue(error);
       expect(await logged(() => service.createOne(expected), taken)).toEqual([message]);
       expect(await logged(() => service.updateOne(user, {}), taken)).toEqual([message]);
-      vi.spyOn(repository, 'remove').mockRejectedValue(outage);
+      vi.spyOn(repository.manager, 'existsBy').mockRejectedValue(error);
+      const cover = { id: randomUUID() } as FileEntity;
+      expect(await logged(() => service.updateOne(user, { cover }), answer(error))).toEqual([
+        message,
+      ]);
+      vi.spyOn(repository, 'remove').mockRejectedValue(error);
       expect(await logged(() => service.deleteOne({ id: user.id }), notFound)).toEqual([message]);
       vi.spyOn(module.get(DataSource), 'createQueryRunner').mockImplementation(() => {
-        throw outage;
+        throw error;
       });
       expect(await logged(() => service.selectOne({ id: user.id }), notFound)).toEqual([message]);
       expect(
         await logged(
           () => service.selectAll(),
-          new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND),
+          answer(new NotFoundException(ErrorTypeEnum.USERS_NOT_FOUND)),
         ),
       ).toEqual([message]);
 

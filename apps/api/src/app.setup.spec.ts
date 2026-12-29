@@ -132,7 +132,10 @@ describe('configureApp', () => {
 
     expect((await post(jsonOf(1048575))).status).toBe(201);
     expect((await post(jsonOf(1048576))).status).toBe(201);
-    expect((await post(jsonOf(1048577))).status).toBe(413);
+    expect(await post(jsonOf(1048577))).toMatchObject({
+      status: 413,
+      body: { statusCode: 413, message: ['request entity too large'] },
+    });
   });
 
   it('should let the browser read the error for a body it refuses', async () => {

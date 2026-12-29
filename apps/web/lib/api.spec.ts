@@ -59,7 +59,7 @@ describe('getApiStatus', () => {
   });
 
   it('is ok when the API answers that this visitor is over the limit', async () => {
-    await api(429, '{"statusCode":429,"message":[null]}');
+    await api(429, '{"statusCode":429,"message":["Too Many Requests"]}');
 
     await expect(getApiStatus()).resolves.toBe('ok');
   });

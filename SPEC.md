@@ -35,14 +35,17 @@ that in development, the load balancer when deployed.
 a list: validation errors as sentences, or a code from `ErrorTypeEnum` in `packages/contracts/src/index.ts`.
 Exceptions to that:
 
-| When                                | Answer                                                           |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| Too many requests                   | 429, `{ "statusCode": 429, "message": [null] }`, `retry-after`   |
-| JSON body over 1 MiB                | 413, `{ "statusCode": 413, "message": [null] }`                  |
-| Upload that isn't multipart         | 406, `message` is text, not a list                               |
-| File type not allowed               | 415, no `error`                                                  |
-| Unexpected error                    | 500, `{ "statusCode": 500, "message": "Internal server error" }` |
-| `/status` when the database is down | 503, `error` is an object that names the failed check            |
+| When                                | Answer                                                               |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| Too many requests                   | 429, no `error`, `message` is `["Too Many Requests"]`, `retry-after` |
+| JSON body over 1 MiB                | 413, no `error`, `message` is `["request entity too large"]`         |
+| Upload that isn't multipart         | 406, `message` is text, not a list                                   |
+| File type not allowed               | 415, no `error`                                                      |
+| Unexpected error                    | 500, `{ "statusCode": 500, "message": "Internal server error" }`     |
+| `/status` when the database is down | 503, `error` is an object that names the failed check                |
+
+**Database down:** every endpoint that needs it answers 503 `SERVICE_UNAVAILABLE`, sign-in and all endpoints
+that need a token included. The cause is logged. A new connection may take 10 seconds.
 
 **Validation:** unknown fields in a body or query are refused with 400. Text is converted to the type that
 is expected.
@@ -225,8 +228,8 @@ Kept from the first version, because clients may rely on them or because fixing 
 - **`/users` and `/files` sort differently**, see [Lists and columns](#lists-and-columns).
 - **Some files stay in storage without a row:** all files of a deleted user, and a file whose removal from storage
   failed. The second is logged, and the request still succeeds.
-- **Database errors in some queries look like "not found", "already exists" or wrong credentials**, also when the
-  database is down. The log has the real cause, without any values.
+- **Database errors in some queries look like "not found", "already exists" or wrong credentials**, unless the
+  database can't be reached (503). The log has the real cause, without any values.
 
 ## Not included
 

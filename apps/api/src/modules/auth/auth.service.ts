@@ -4,7 +4,7 @@ import { ErrorTypeEnum } from '@repo/contracts';
 import bcrypt from 'bcrypt';
 import type { FindOptionsWhere } from 'typeorm';
 
-import { logCause } from '../../common/errors/index.js';
+import { databaseFailure } from '../../common/errors/index.js';
 import { ConfigService } from '../../config/index.js';
 
 import type { UserEntity } from '../users/entities/index.js';
@@ -88,8 +88,11 @@ export class AuthService {
         { withHidden: withPassword },
       )
       .catch((error) => {
-        logCause(this.logger, error);
-        throw new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS);
+        throw databaseFailure(
+          this.logger,
+          error,
+          new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS),
+        );
       });
   }
 }

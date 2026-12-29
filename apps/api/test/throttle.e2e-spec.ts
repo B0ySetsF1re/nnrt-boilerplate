@@ -33,7 +33,7 @@ describe('rate limiting', () => {
     await Promise.all([behindProxies, direct, brief].map((api) => api?.stop()));
   });
 
-  it('should refuse the third request with the headers and the answer of the old app', async () => {
+  it('should refuse the third request with the headers of the old app', async () => {
     const answers = [];
     for (let i = 0; i < 3; i++) answers.push(await fetch(`${direct.origin}/api/v1/status`));
 
@@ -51,7 +51,10 @@ describe('rate limiting', () => {
     // THROTTLE_TTL is in seconds.
     expect(Number(answers[2].headers.get('retry-after'))).toBeGreaterThan(55);
     expect(Number(answers[2].headers.get('retry-after'))).toBeLessThanOrEqual(60);
-    expect(await answers[2].json()).toEqual({ statusCode: 429, message: [null] });
+    expect(await answers[2].json()).toEqual({
+      statusCode: 429,
+      message: ['Too Many Requests'],
+    });
   });
 
   it('should count each route on its own', async () => {
