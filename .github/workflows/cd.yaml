@@ -1,0 +1,282 @@
+name: CD
+run-name: ${{ github.actor }} started deployment on ${{ github.ref_name }} @ [${{ github.sha }}]
+
+# master deploys production, every other branch deploys dev. The first job that fails stops the rest.
+on:
+  workflow_dispatch:
+
+# One run per environment at a time, together with destroy. A run that has started is never cancelled
+# by another one: Terraform could leave things half changed.
+concurrency:
+  group: deploy-${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check-migrations:
+    name: Check migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/master' && vars.SKIP_DEPLOY != 'true'
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .mise.toml
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compare the migrations with the entities
+        id: compare
+        run: npm run db:check -w @repo/api
+        env:
+          # The same as in infra/ecs.tf: the cache has a table of its own. The rest of the settings
+          # comes from apps/api/.env.development.
+          TYPEORM_CACHE: 'true'
+          TYPEORM_LOGGING: 'false'
+
+      - name: Explain the failure
+        if: failure() && steps.compare.outcome == 'failure'
+        run: |
+          echo "::error title=Production needs a migration::Nothing was released or deployed. Production gets its tables only from the project's own migrations, and they don't match the entities."
+          echo 'If the step above says "No migration matches the current entities", this is on purpose.'
+          echo 'The starter comes without migrations: each project writes its first one when its tables have'
+          echo 'settled, with npm run migration:generate -w @repo/api -- src/database/migrations/<Name>.'
+          echo 'To release without deploying, set the variable SKIP_DEPLOY to true.'
+
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [check-migrations]
+    # The check may be skipped, by SKIP_DEPLOY, but not fail.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' && vars.SKIP_RELEASE != 'true' &&
+      (needs.check-migrations.result == 'success' || needs.check-migrations.result == 'skipped')
+    # For RELEASE_DEPLOY_KEY, which only master may use.
+    environment:
+      name: prod
+      deployment: false
+    permissions:
+      contents: write
+    outputs:
+      # The commit with the new version. This is what gets built and deployed.
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      # The commit that the migration check has seen, with all history and tags for the changelog.
+      - name: Check out repository code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          # Only for a protected master, see "Push the release". Without it, the job's own token pushes.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
+      # Commits and tags only here on the runner. It would pull newer commits, which nobody has
+      # checked, and could push the tag although master refuses the commit.
+      - name: Conventional Changelog Action
+        id: changelog
+        uses: TriPSs/conventional-changelog-action@v6.5.0
+        with:
+          skip-on-empty: 'false'
+          git-message: '{version}'
+          github-token: ''
+          preset: 'conventionalcommits'
+          skip-git-pull: 'true'
+          git-push: 'false'
+          # Adds to the changelog. By default only the last five releases would stay in it.
+          input-file: CHANGELOG.md
+          pre-commit: scripts/sync-versions.cjs
+
+      # The commit says [skip ci], so it starts no workflow, whoever pushes it.
+      - name: Push the release
+        id: push
+        run: |
+          if ! git push --atomic origin HEAD:refs/heads/master "refs/tags/$TAG"; then
+            echo "::error title=Nothing was released::GitHub refused the push of $TAG. See the end of this step's log."
+            echo 'If it says "fetch first" or "non-fast-forward": master has new commits. Start a new CD run.'
+            echo '"Re-run jobs" takes the old commit again and does not help.'
+            echo 'If it says "protected branch" or "rule violations": this job may not push to master. Create an'
+            echo 'SSH key, add its public half as a deploy key with write access, add "Deploy keys" to the bypass'
+            echo 'list of the ruleset for master, and save its private half as the secret RELEASE_DEPLOY_KEY of the'
+            echo 'environment prod. Or set the variable SKIP_RELEASE to true to deploy without releases.'
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ steps.changelog.outputs.tag }}
+
+      - name: Create Release
+        run: |
+          options=()
+          if [[ $DRAFT_RELEASE == true ]]; then options+=(--draft); fi
+          if ! printf '%s\n' "$NOTES" |
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file - "${options[@]}"; then
+            echo "::error title=$TAG has no GitHub release::The version, changelog and tag are on master already. Create the release by hand from the tag $TAG, or leave it out, and start CD again. That makes another version."
+            exit 1
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.changelog.outputs.tag }}
+          NOTES: ${{ steps.changelog.outputs.clean_changelog }}
+          DRAFT_RELEASE: ${{ vars.DRAFT_RELEASE }}
+
+  images:
+    name: Image ${{ matrix.app }}
+    # ARM64, like the containers in infra/ecs.tf.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    needs: [check-migrations, release]
+    # A failed check skips the release, so looking at the release alone isn't enough.
+    if: >-
+      !cancelled() && vars.SKIP_DEPLOY != 'true' &&
+      (needs.check-migrations.result == 'success' || needs.check-migrations.result == 'skipped') &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped')
+    environment:
+      name: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, web]
+    env:
+      REPOSITORY: ${{ vars.PROJECT_NAME }}-${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}-${{ matrix.app }}
+      SHA: ${{ needs.release.outputs.sha || github.sha }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Check variables
+        run: scripts/check-variables.sh AWS_DEPLOY_ROLE_ARN AWS_REGION PROJECT_NAME
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Tags can't be overwritten, so pushing an image a second time would fail.
+      - name: Look for the image
+        id: image
+        run: scripts/image-exists.sh "$REPOSITORY" "$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Amazon ECR
+        id: ecr
+        if: steps.image.outputs.exists == 'false'
+        uses: aws-actions/amazon-ecr-login@v2.2.1
+
+      - name: Setup Docker Buildx
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build and push
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/build-push-action@v7.4.0
+        with:
+          # The files checked out above. Without this, the action would build the commit that the run
+          # started from, not the one of the release.
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ env.SHA }}
+          # It would add untagged entries to the repository.
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    # Terraform has its own time limits. This one must not interrupt it.
+    timeout-minutes: 90
+    needs: [release, images]
+    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    environment:
+      name: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SHA: ${{ needs.release.outputs.sha || github.sha }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Check variables
+        run: scripts/check-variables.sh AWS_DEPLOY_ROLE_ARN AWS_REGION PROJECT_NAME TF_STATE_BUCKET
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+
+      - name: Read the Terraform version
+        id: versions
+        run: |
+          version=$(grep -oP '^terraform = "\K[^"]+' .mise.toml)
+          echo "terraform=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ steps.versions.outputs.terraform }}
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # exec: so that cancelling the run reaches the script, which lets Terraform end properly.
+      - name: Deploy
+        id: deploy
+        run: exec scripts/infra.sh deploy "$ENVIRONMENT"
+        env:
+          ENVIRONMENT: ${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_VAR_project: ${{ vars.PROJECT_NAME }}
+          TF_VAR_region: ${{ vars.AWS_REGION }}
+          TF_VAR_image_tag: ${{ env.SHA }}
+
+      - name: Check the site
+        if: steps.deploy.outputs.paused == 'false'
+        run: scripts/wait-for-site.sh "$URL"
+        env:
+          URL: ${{ steps.deploy.outputs.url }}

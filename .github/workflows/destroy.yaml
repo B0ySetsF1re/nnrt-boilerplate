@@ -1,0 +1,85 @@
+name: Destroy
+run-name: ${{ github.actor }} initiated destroy of ${{ inputs.environment }} on ${{ github.ref_name }} @ [${{ github.sha }}]
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment to destroy, with its database and uploaded files
+        type: choice
+        options: [dev, prod]
+        required: true
+      confirm:
+        description: Type the name of the environment again
+        type: string
+        required: true
+
+# Shared with cd, so that nothing is deployed meanwhile.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  destroy:
+    name: Destroy ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    # Terraform has its own time limits. This one must not interrupt it.
+    timeout-minutes: 90
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check the confirmation
+        run: |
+          if [[ $CONFIRM != "$ENVIRONMENT" ]]; then
+            echo "::error::Nothing was changed: the confirmation is not the name of the environment, $ENVIRONMENT."
+            exit 1
+          fi
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          CONFIRM: ${{ inputs.confirm }}
+
+      - name: Check out repository code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check variables
+        run: scripts/check-variables.sh AWS_DEPLOY_ROLE_ARN AWS_REGION PROJECT_NAME TF_STATE_BUCKET
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+
+      - name: Read the Terraform version
+        id: versions
+        run: |
+          version=$(grep -oP '^terraform = "\K[^"]+' .mise.toml)
+          echo "terraform=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ steps.versions.outputs.terraform }}
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # exec: so that cancelling the run reaches the script, which lets Terraform end properly.
+      - name: Destroy
+        run: exec scripts/infra.sh destroy "$ENVIRONMENT"
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          TF_VAR_project: ${{ vars.PROJECT_NAME }}
+          TF_VAR_region: ${{ vars.AWS_REGION }}
