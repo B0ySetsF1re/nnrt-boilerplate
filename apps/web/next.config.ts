@@ -15,7 +15,7 @@ export default function config(phase: string): NextConfig {
 
   // Deployed, the load balancer sends /api to the API. In development Next does, so the browser
   // sees one origin there too.
-  const apiUrl = process.env.API_URL;
+  const apiUrl = process.env.API_URL?.replace(/\/+$/, '');
   if (phase === PHASE_DEVELOPMENT_SERVER && apiUrl) {
     next.rewrites = async () => [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }];
   }

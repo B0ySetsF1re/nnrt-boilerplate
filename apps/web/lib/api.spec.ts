@@ -19,10 +19,15 @@ async function api(status?: number, body = '{"error":"","data":{"status":"ok"}}'
     received = { url: request.url, headers: request.headers };
     if (status) response.writeHead(status, { 'content-type': 'application/json' }).end(body);
   });
+  vi.stubEnv('API_URL', await listen(server));
+  return server;
+}
+
+/** Starts the server, which is closed after the test, and returns its address. */
+async function listen(server: Server): Promise<string> {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  vi.stubEnv('API_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-  return server;
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
 function close(server: Server): Promise<unknown> {
@@ -34,7 +39,13 @@ beforeEach(() => {
   incoming.headers = new Headers();
 });
 
+// Failures are logged with their stack, which would bury the test results.
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   await Promise.all(servers.splice(0).map(close));
 });
@@ -80,6 +91,43 @@ describe('getApiStatus', () => {
     await expect(getApiStatus()).resolves.toBe('unavailable');
   });
 
+  it('is unavailable when the body stalls after the headers', { timeout: 5000 }, async () => {
+    const server = await api();
+    server.removeAllListeners('request').on('request', (_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' }).write('{"data":');
+    });
+
+    await expect(getApiStatus()).resolves.toBe('unavailable');
+  });
+
+  it.each([301, 302, 303, 307, 308])(
+    'is unavailable for a %i, and does not follow it',
+    async (status) => {
+      const followed = vi.fn();
+      const elsewhere = createServer((_request, response) => {
+        followed();
+        response.end('{"data":{"status":"ok"}}');
+      });
+      const location = await listen(elsewhere);
+      const server = await api();
+      server.removeAllListeners('request').on('request', (_request, response) => {
+        response.writeHead(status, { location }).end();
+      });
+      incoming.headers = new Headers({ 'x-forwarded-for': '203.0.113.7' });
+
+      await expect(getApiStatus()).resolves.toBe('unavailable');
+      expect(followed).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['/', '//'])('accepts an API_URL that ends in %s', async (slash) => {
+    await api(200);
+    vi.stubEnv('API_URL', `${process.env.API_URL}${slash}`);
+
+    await expect(getApiStatus()).resolves.toBe('ok');
+    expect(received.url).toBe('/api/v1/status');
+  });
+
   it('is unavailable without API_URL', async () => {
     vi.stubEnv('API_URL', undefined);
 
@@ -100,6 +148,30 @@ describe('apiFetch', () => {
 
     await expect(apiFetch('/users/1')).rejects.toThrow('404');
   });
+
+  it('does not follow a redirect, even when asked to', async () => {
+    const server = await api();
+    server.removeAllListeners('request').on('request', (_request, response) => {
+      response.writeHead(302, { location: '/elsewhere' }).end();
+    });
+
+    await expect(apiFetch('/status', { redirect: 'follow' })).rejects.toThrow('302');
+  });
+
+  it('keeps the time limit when the caller passes a signal', { timeout: 5000 }, async () => {
+    await api();
+    const { signal } = new AbortController();
+
+    await expect(apiFetch('/status', { signal })).rejects.toThrow('timeout');
+  });
+
+  it("stops when the caller's signal aborts", async () => {
+    await api();
+
+    await expect(apiFetch('/status', { signal: AbortSignal.timeout(50) })).rejects.toThrow(
+      'timeout',
+    );
+  }, 2000);
 
   it('passes on the incoming x-forwarded-for as it is', async () => {
     await api(200);

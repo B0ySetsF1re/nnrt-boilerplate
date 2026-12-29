@@ -17,7 +17,7 @@ class ApiStatusError extends Error {
 /** GET from the API for the current request. Returns the envelope's `data`. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   // Read here, not when the app is built: one image runs in every environment.
-  const apiUrl = process.env.API_URL;
+  const apiUrl = process.env.API_URL?.replace(/\/+$/, '');
   if (!apiUrl) throw new Error('API_URL is not set');
 
   // The API limits requests per visitor, so it has to know who this one is for.
@@ -25,11 +25,15 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const requestHeaders = new Headers(init.headers);
   if (forwardedFor !== null) requestHeaders.set('x-forwarded-for', forwardedFor);
 
+  // The time limit covers the body too, and a signal from the caller adds to it.
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const response = await fetch(`${apiUrl}/api/v1${path}`, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(TIMEOUT_MS),
     ...init,
     headers: requestHeaders,
+    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+    // A redirect would pass the visitor's address on to whatever host it names.
+    redirect: 'manual',
   });
   if (!response.ok) throw new ApiStatusError(path, response.status);
 
