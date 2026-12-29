@@ -1,0 +1,22 @@
+# What the image builds don't see. Secrets and local state first
+**/.env*
+.git
+.superpowers
+.claude
+
+# Installed and generated, made again in the image
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/next-env.d.ts
+apps/api/src/metadata.ts
+
+# Uploaded files, the sample admin's image among them. Deployed there is no sample admin
+apps/api/static
+
+**/static_test
+**/coverage
+**/logs
+**/*.log
+**/.DS_Store
