@@ -845,6 +845,10 @@ run "load_balancer" {
     condition     = aws_lb.main.idle_timeout > one(one(aws_cloudfront_distribution.main.origin).custom_origin_config).origin_read_timeout
     error_message = "The load balancer should not give up before CloudFront does."
   }
+  assert {
+    condition     = aws_lb.main.idle_timeout < 125
+    error_message = "The API closes idle connections after 125 seconds (apps/api/src/app.setup.ts). The load balancer has to be faster, or visitors get a 502 now and then."
+  }
 }
 
 run "cloudfront" {

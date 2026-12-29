@@ -8,7 +8,8 @@ resource "aws_lb" "main" {
 
   # How long a connection may be silent. An upload can take longer than this in total, as long as
   # bytes keep arriving. Longer than CloudFront's origin_read_timeout, so CloudFront gives up first.
-  # The web server must keep idle connections open for longer than this: see KEEP_ALIVE_TIMEOUT.
+  # Both servers must keep idle connections open for longer than this. The web server follows this
+  # number (KEEP_ALIVE_TIMEOUT in ecs.tf). The API has a fixed one, in apps/api/src/app.setup.ts.
   idle_timeout = 120
 
   drop_invalid_header_fields = true

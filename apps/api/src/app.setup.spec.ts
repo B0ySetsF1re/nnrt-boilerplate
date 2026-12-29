@@ -146,6 +146,13 @@ describe('configureApp', () => {
     expect(headers.get('access-control-allow-origin')).toBe('http://web.test');
   });
 
+  it('should keep idle connections open for longer than the load balancer does', async () => {
+    await start();
+    // Node tells clients how many seconds it waits. idle_timeout in infra/alb.tf is 120.
+    const { headers } = await call('/things');
+    expect(headers.get('keep-alive')).toBe('timeout=125');
+  });
+
   it('should compress long responses', async () => {
     await start();
     const { headers, body } = await call('/things/long', {

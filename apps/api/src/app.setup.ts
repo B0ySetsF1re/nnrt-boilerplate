@@ -18,6 +18,11 @@ export function createAdapter(config: ConfigService): NodeAdapter {
 export function configureApp(app: NestNodeApplication): NestNodeApplication {
   const config = app.get(ConfigService);
 
+  // How long a connection stays open without requests. It has to be longer than the load balancer
+  // keeps it, 120 seconds (idle_timeout in infra/alb.tf). With Node's 5 seconds, the load balancer
+  // sometimes picks a connection that is just being closed, and the client gets a 502.
+  app.getHttpServer().keepAliveTimeout = 125_000;
+
   app.use(compression());
   app.use(
     helmet({
