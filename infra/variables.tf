@@ -42,10 +42,7 @@ variable "region" {
 }
 
 variable "image_tag" {
-  description = <<-EOT
-    Tag of the images to run: dev-<commit> or prod-<commit>, because each environment keeps its last
-    10 images. Both image repositories must have it before an apply.
-  EOT
+  description = "Tag of the images to run. Both image repositories of the environment must have it before an apply."
   type        = string
 }
 

@@ -1,9 +1,10 @@
-# The two containers. Their images come from infra/bootstrap's repositories and are pushed by CI.
+# The two containers. Their images come from this environment's repositories, which infra/bootstrap
+# creates and CI pushes to.
 
 data "aws_ecr_repository" "app" {
   for_each = local.target_groups
 
-  name = "${var.project}-${each.key}"
+  name = "${local.name}-${each.key}"
 }
 
 resource "aws_cloudwatch_log_group" "app" {

@@ -111,8 +111,10 @@ resource "aws_s3_bucket_policy" "state" {
 
 # --- Images ---
 
+# Each environment has its own repositories. AWS can't limit a permission to some tags of a
+# repository, so in a shared one a dev deployment could push the image that production runs next.
 resource "aws_ecr_repository" "app" {
-  for_each = toset(["api", "web"])
+  for_each = toset(["dev-api", "dev-web", "prod-api", "prod-web"])
 
   name = "${var.project}-${each.key}"
   # A tag always means the same image, so going back to an older tag really goes back. Pushing a tag
@@ -124,42 +126,36 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
+locals {
+  image_repositories = {
+    for environment in ["dev", "prod"] : environment => [
+      for app in ["api", "web"] : aws_ecr_repository.app["${environment}-${app}"].arn
+    ]
+  }
+}
+
 resource "aws_ecr_lifecycle_policy" "app" {
   for_each = aws_ecr_repository.app
 
   repository = each.value.name
 
-  # Both environments use the same repositories, with the tags dev-<commit> and prod-<commit>. One
-  # rule for all would let ten deployments of one environment delete the image the other one runs,
-  # which then couldn't start another task. Images with any other tag are never deleted.
   policy = jsonencode({
     rules = [
       {
         rulePriority = 1
-        description  = "Keep the last 10 production images"
+        description  = "Keep the last 10 images"
         selection = {
-          tagStatus     = "tagged"
-          tagPrefixList = ["prod-"]
-          countType     = "imageCountMoreThan"
-          countNumber   = 10
-        }
-        action = { type = "expire" }
-      },
-      {
-        rulePriority = 2
-        description  = "Keep the last 10 dev images"
-        selection = {
-          tagStatus     = "tagged"
-          tagPrefixList = ["dev-"]
-          countType     = "imageCountMoreThan"
-          countNumber   = 10
+          tagStatus      = "tagged"
+          tagPatternList = ["*"]
+          countType      = "imageCountMoreThan"
+          countNumber    = 10
         }
         action = { type = "expire" }
       },
       {
         # Some builds push an image in several parts, and only the whole has the tag. AWS keeps the
         # parts for as long as the whole exists.
-        rulePriority = 3
+        rulePriority = 2
         description  = "Delete what is left of deleted images"
         selection = {
           tagStatus   = "untagged"
@@ -267,7 +263,7 @@ resource "aws_iam_policy" "task_boundary" {
       {
         Effect   = "Allow"
         Action   = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
-        Resource = [for repository in aws_ecr_repository.app : repository.arn]
+        Resource = local.image_repositories[each.key]
       },
     ]
   })
@@ -377,16 +373,16 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = "*"
       },
       {
-        # Both environments share the repositories, and AWS can't limit any of this to some tags. So
-        # there is no permission to delete, and the repositories refuse to change an existing tag.
-        Sid    = "PushImages"
+        # The images, not the repositories: those belong to this folder.
+        Sid    = "ManageImages"
         Effect = "Allow"
         Action = [
-          "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload",
-          "ecr:DescribeImages", "ecr:DescribeRepositories", "ecr:GetDownloadUrlForLayer",
-          "ecr:InitiateLayerUpload", "ecr:ListTagsForResource", "ecr:PutImage", "ecr:UploadLayerPart",
+          "ecr:BatchCheckLayerAvailability", "ecr:BatchDeleteImage", "ecr:BatchGetImage",
+          "ecr:CompleteLayerUpload", "ecr:DescribeImages", "ecr:DescribeRepositories",
+          "ecr:GetDownloadUrlForLayer", "ecr:InitiateLayerUpload", "ecr:ListTagsForResource",
+          "ecr:PutImage", "ecr:UploadLayerPart",
         ]
-        Resource = [for repository in aws_ecr_repository.app : repository.arn]
+        Resource = local.image_repositories[each.key]
       },
       {
         # The part after the last colon starts with the type: cluster/<name>, targetgroup/<name>/<id>.

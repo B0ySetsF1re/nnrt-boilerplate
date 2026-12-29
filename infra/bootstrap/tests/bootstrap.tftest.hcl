@@ -42,7 +42,23 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:s3:::states", id = "states" }
   }
   mock_resource "aws_ecr_repository" {
-    defaults = { arn = "arn:aws:ecr:us-east-1:123456789012:repository/any" }
+    defaults = { arn = "any" }
+  }
+  override_resource {
+    target = aws_ecr_repository.app["dev-api"]
+    values = { arn = "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-api" }
+  }
+  override_resource {
+    target = aws_ecr_repository.app["dev-web"]
+    values = { arn = "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-web" }
+  }
+  override_resource {
+    target = aws_ecr_repository.app["prod-api"]
+    values = { arn = "arn:aws:ecr:us-east-1:123456789012:repository/shop-prod-api" }
+  }
+  override_resource {
+    target = aws_ecr_repository.app["prod-web"]
+    values = { arn = "arn:aws:ecr:us-east-1:123456789012:repository/shop-prod-web" }
   }
 }
 
@@ -130,6 +146,8 @@ run "environments_are_separate" {
           "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/shop-ENV/1",
           "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/shop-ENV/1/2",
           "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/shop-ENV-api/1",
+          "arn:aws:ecr:us-east-1:123456789012:repository/shop-ENV-api",
+          "arn:aws:ecr:us-east-1:123456789012:repository/shop-ENV-web",
           "arn:aws:iam::123456789012:role/shop-ENV-api",
           ] : [
           for environment, expected in { (own) = true, (other) = false } :
@@ -294,15 +312,28 @@ run "deploy_role_and_dns" {
 run "deploy_role_and_images" {
   command = plan
 
-  # The repositories are shared, and AWS can't limit deleting to some of the tags.
+  assert {
+    condition = alltrue(flatten([
+      for environment, policy in aws_iam_role_policy.deploy : [
+        for action in ["ecr:PutImage", "ecr:BatchGetImage", "ecr:BatchDeleteImage"] : toset(flatten([
+          for s in jsondecode(policy.policy).Statement : s.Resource if s.Effect == "Allow" && contains(flatten([s.Action]), action)
+          ])) == toset([
+          "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-api",
+          "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-web",
+        ])
+      ]
+    ]))
+    error_message = "A deploy role should push, read and delete images of its own environment, and of no other."
+  }
+  # The repositories and their settings belong to this folder.
   assert {
     condition = alltrue(flatten([
       for policy in aws_iam_role_policy.deploy : [
         for action in flatten([for s in jsondecode(policy.policy).Statement : s.Action if s.Effect == "Allow"]) :
-        !can(regex("^ecr:(\\*|.*Delete.*|.*Lifecycle.*|PutImageTagMutability|SetRepositoryPolicy)$", action))
+        !can(regex("^ecr:(.*\\*.*|DeleteRepository.*|.*LifecyclePolicy|PutImageTagMutability|SetRepositoryPolicy)$", action))
       ]
     ]))
-    error_message = "A dev deployment must not be able to delete production's images."
+    error_message = "A deployment must not be able to change or delete a repository."
   }
 }
 
@@ -331,11 +362,12 @@ run "task_boundary" {
         "arn:aws:s3:::shop-${environment}-uploads-123456789012/*",
         "arn:aws:ssm:us-east-1:123456789012:parameter/shop/${environment}/*",
         "arn:aws:logs:us-east-1:123456789012:log-group:/shop/${environment}/*",
-        "arn:aws:ecr:us-east-1:123456789012:repository/any",
+        "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-api",
+        "arn:aws:ecr:us-east-1:123456789012:repository/shop-${environment}-web",
         "*",
       ])
     ])
-    error_message = "Containers of one environment must never get the files or secrets of the other."
+    error_message = "Containers of one environment must never get the files, secrets or images of the other."
   }
 }
 
@@ -376,27 +408,26 @@ run "image_repositories" {
 
   assert {
     condition = toset([for repository in aws_ecr_repository.app : repository.name]) == toset([
-      "shop-api", "shop-web"
+      "shop-dev-api", "shop-dev-web", "shop-prod-api", "shop-prod-web",
     ])
-    error_message = "One repository per image, shared by the environments."
+    error_message = "Each environment needs its own repository for each image."
+  }
+  # Otherwise a tag that is already deployed could be given to another image.
+  assert {
+    condition     = alltrue([for repository in aws_ecr_repository.app : repository.image_tag_mutability == "IMMUTABLE"])
+    error_message = "A tag should always mean the same image."
   }
   assert {
-    condition = alltrue([
-      for policy in aws_ecr_lifecycle_policy.app : tomap({
-        for rule in jsondecode(policy.policy).rules : one(rule.selection.tagPrefixList) => rule.selection.countNumber
-        if rule.selection.tagStatus == "tagged" && rule.selection.countType == "imageCountMoreThan"
-      }) == tomap({ "dev-" = 10, "prod-" = 10 })
-    ])
-    error_message = "Each environment should keep its own last 10 images, however often the other one deploys."
-  }
-  assert {
-    condition = alltrue([
-      for policy in aws_ecr_lifecycle_policy.app : [
-        for rule in jsondecode(policy.policy).rules : "${rule.selection.tagStatus} ${rule.selection.countType}"
-        if rule.selection.tagStatus != "tagged"
-      ] == ["untagged sinceImagePushed"]
-    ])
-    error_message = "What an expired image leaves behind should be deleted too, and nothing else that has a tag."
+    condition = (
+      toset([for policy in aws_ecr_lifecycle_policy.app : policy.repository]) == toset([for repository in aws_ecr_repository.app : repository.name]) &&
+      alltrue([
+        for policy in aws_ecr_lifecycle_policy.app : [
+          for rule in jsondecode(policy.policy).rules :
+          "${rule.selection.tagStatus} ${join(",", try(rule.selection.tagPatternList, []))} ${rule.selection.countType} ${rule.selection.countNumber}"
+        ] == ["tagged * imageCountMoreThan 10", "untagged  sinceImagePushed 1"]
+      ])
+    )
+    error_message = "Every repository should keep its last 10 images, and not what deleted ones leave behind."
   }
 }
 
@@ -411,6 +442,7 @@ run "longest_project_name" {
     condition = (
       length(var.project) == 23 &&
       length(aws_s3_bucket.state.bucket) <= 63 &&
+      alltrue([for repository in aws_ecr_repository.app : length(repository.name) <= 256]) &&
       alltrue([for role in aws_iam_role.deploy : length(role.name) <= 64])
     )
     error_message = "A name is longer than AWS allows."

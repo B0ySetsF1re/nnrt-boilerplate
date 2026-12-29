@@ -88,15 +88,15 @@ mock_provider "aws" {
   override_data {
     target = data.aws_ecr_repository.app["api"]
     values = {
-      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-api"
-      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-api"
+      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-api"
+      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-dev-api"
     }
   }
   override_data {
     target = data.aws_ecr_repository.app["web"]
     values = {
-      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-web"
-      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-web"
+      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-web"
+      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-dev-web"
     }
   }
   override_resource {
@@ -339,6 +339,10 @@ run "prod" {
       aws_lb.main.enable_deletion_protection
     )
     error_message = "Production should have deletion protection, a final snapshot and 7 days of backups."
+  }
+  assert {
+    condition     = { for app, repository in data.aws_ecr_repository.app : app => repository.name } == { api = "shop-prod-api", web = "shop-prod-web" }
+    error_message = "Production should run images from its own repositories, which dev can't push to."
   }
   assert {
     condition     = !aws_s3_bucket.uploads.force_destroy
@@ -624,11 +628,15 @@ run "containers_get_their_own_things" {
   assert {
     condition = alltrue([
       for name, task in { api = aws_ecs_task_definition.api, web = aws_ecs_task_definition.web } : (
-        jsondecode(task.container_definitions)[0].image == "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-${name}:abc123" &&
+        jsondecode(task.container_definitions)[0].image == "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-dev-${name}:abc123" &&
         jsondecode(task.container_definitions)[0].logConfiguration.options.awslogs-group == "/shop/dev/${name}"
       )
     ])
     error_message = "Each task should run its own image and write to its own log."
+  }
+  assert {
+    condition     = { for app, repository in data.aws_ecr_repository.app : app => repository.name } == { api = "shop-dev-api", web = "shop-dev-web" }
+    error_message = "Dev should run images from its own repositories."
   }
   assert {
     condition = tomap({
@@ -668,8 +676,8 @@ run "containers_get_their_own_things" {
       for statement in jsondecode(aws_iam_role_policy.execution.policy).Statement : statement.Resource
       ])) == toset([
       "*", # signing in to the registry
-      "arn:aws:ecr:us-east-1:123456789012:repository/shop-api",
-      "arn:aws:ecr:us-east-1:123456789012:repository/shop-web",
+      "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-api",
+      "arn:aws:ecr:us-east-1:123456789012:repository/shop-dev-web",
       "arn:aws:logs:us-east-1:123456789012:log-group:api:*",
       "arn:aws:logs:us-east-1:123456789012:log-group:web:*",
       "arn:aws:ssm:us-east-1:123456789012:parameter/database-password",

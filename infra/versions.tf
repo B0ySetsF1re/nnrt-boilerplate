@@ -28,7 +28,8 @@ terraform {
 
 # Remembers in the state which environment it belongs to. If you forget the init above, a plan with the
 # other environment's settings fails here, before anything changes. `terraform destroy` doesn't check
-# this: it always destroys the environment of the state, whatever the settings say.
+# this: it always destroys the environment of the state, whatever the settings say. So always run the
+# init above right before a destroy, as the deployment workflow does.
 resource "terraform_data" "state_environment" {
   input = var.environment
 
