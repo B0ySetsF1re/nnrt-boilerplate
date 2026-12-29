@@ -20,6 +20,9 @@ import type { IncomingFile } from './interfaces/index.js';
 import { UploadedFile } from './dto/index.js';
 import { STORAGE_LIMITS, type StorageLimits } from './storage-limits.js';
 
+/** The largest side that sharp accepts. No image is larger, and none is ever enlarged. */
+const MAX_SIDE = 100_000_000;
+
 /**
  * [description]
  */
@@ -110,6 +113,8 @@ export class StorageService {
       if (resize?.height || resize?.width) {
         const image = sharp().resize({
           ...resize,
+          width: resize.width && Math.min(resize.width, MAX_SIDE),
+          height: resize.height && Math.min(resize.height, MAX_SIDE),
           withoutEnlargement: true,
           fastShrinkOnLoad: true,
         });

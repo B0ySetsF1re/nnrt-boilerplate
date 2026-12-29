@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from './config/index.js';
 import { DatabaseModule } from './database/index.js';
 import { AuthModule } from './modules/auth/index.js';
+import { FilesModule } from './modules/files/index.js';
 import { UsersModule } from './modules/users/index.js';
 import { MultipartModule } from './multipart/index.js';
 
@@ -21,6 +22,7 @@ import { MultipartModule } from './multipart/index.js';
     }),
     DatabaseModule,
     ConfigModule,
+    FilesModule,
     UsersModule,
     AuthModule,
   ],
