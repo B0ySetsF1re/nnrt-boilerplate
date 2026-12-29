@@ -58,6 +58,9 @@ PORT=8090 API_URL=http://localhost:8090 CDN=http://localhost:8090/api/v1/files/d
 
 Start Postgres alone with `docker compose up -d --wait postgres`.
 
+The page's link to the API docs works with `npm run dev` and when deployed. With `--profile app` nothing forwards `/api`
+to the API, so open http://localhost:8080/api/docs instead.
+
 ## Read more
 
 - [SPEC.md](SPEC.md): what it does: endpoints, data, settings, and a checklist before production
