@@ -332,16 +332,9 @@ resource "aws_iam_role_policy" "deploy_iam" {
 # Networks, CloudFront and private DNS have random ids there. For those, the last statement below
 # forbids whatever is tagged as the other environment. infra/ gives everything it creates these tags.
 #
-# So the two environments are kept apart, but not completely. AWS has no way to limit everything. A
-# dev job could still:
-#
-# - remove the tags from production's private DNS, and then change it
-# - give production's network another private DNS zone, which could hide the address of its database
-#   or API
-# - start its own container or load balancer in production's network
-#
-# The role can also change the networks, CloudFront and private DNS of other projects in the account.
-# If that matters, use separate AWS accounts.
+# So the two environments are kept apart, but not completely: AWS has no way to limit everything. What
+# a dev job could still do to production is in docs/infrastructure.md, under "Dev and production share
+# an account".
 #
 # There is no sts:AssumeRole and no AWS managed policy such as PowerUserAccess, which includes it.
 # With it, the role could switch to any role that trusts the whole account, such as the ones CDK

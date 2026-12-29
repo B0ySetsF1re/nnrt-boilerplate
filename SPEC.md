@@ -87,8 +87,9 @@ and forever locally.
 - **A changed password ends all tokens** of that user, also when the new one is the same. They then answer 401
   `AUTH_UNAUTHORIZED`, like tokens of a deleted user. Others that aren't valid answer `AUTH_INVALID_TOKEN`.
 - A changed role applies at once, to existing tokens too.
-- Passwords have 8 to 64 characters and are stored as bcrypt hashes. The hash never leaves the API: not
-  selected by default, ignored in `select` and in the sorting.
+- Passwords have 8 to 64 characters and are stored as bcrypt hashes. The hash never leaves the API: it
+  isn't selected by default, `select=password` is ignored, and nothing is sorted by it. `GET /users?asc=password` answers
+  404 `USERS_NOT_FOUND`.
 - Emails are compared exactly, capital letters included.
 
 A deployed environment starts without an admin. `npm run user:promote -w @repo/api -- <email>` makes one of an
@@ -96,8 +97,15 @@ existing user; [docs/aws-setup.md](docs/aws-setup.md#5-the-first-admin) shows ho
 
 ## Lists and columns
 
-`GET /users` and `GET /files` take `page` (from 1), `take` (1 to 100, default 50), `select`, `asc`, `desc`,
-`eager` and `cache`. They answer `{ "result": [...], "total": 123 }`.
+`GET /users` and `GET /files` take `page` (from 1), `take` (1 to 100, default 50), `asc` and `desc`, and answer
+`{ "result": [...], "total": 123 }`.
+
+These two and `GET /users/:id`, `GET /files/:id` and `GET /auth/profile` also take:
+
+- `select`: only these columns, for example `?select=id&select=email`. A user's `cover` is then left out.
+- `eager`: `false` leaves out `cover`. The default is `true`. Files have nothing to leave out.
+- `cache`: for how many milliseconds the database's answer is kept and used again for the same request, so it can be out
+  of date. The default is not at all.
 
 **The two sort differently.** `/users` keeps the old behaviour for existing clients:
 
@@ -119,6 +127,7 @@ by title, although `SelectFilesDto` in the code looks like it.
   missing file or an extra field.
 - **Stored** on disk locally, in S3 when deployed, under a random name.
 - **Downloads are public.** Whoever has the id can download the file.
+- **The answer to an upload** also has `owner`, with the user's `id` and `role`. Other answers about files don't.
 - `fileSize` is text in the JSON, since the column is a `bigint`.
 
 ## Data model
@@ -128,8 +137,8 @@ unique), `password` (hash), `ppid` (a hash that ties tokens to the password; nev
 `updatedAt`.
 
 **`files`:** `id` (uuid), `ownerId` (deleted with the user), `title` (the original name), `filename` (the
-random one), `fileSize`, `mimetype`, `encoding`, `extname`, `createdAt`, `updatedAt`. Answers also have `src`,
-the download address.
+random one), `fileSize`, `mimetype`, `encoding`, `extname`, `createdAt`, `updatedAt`. No answer has the
+download address, `<CDN>/<id>`, although `FileDto` in the contracts names it as `src`. Only a user's `cover` is one.
 
 A user has many files. One of them is shown as `cover`, see [Oddities](#oddities).
 
@@ -173,7 +182,7 @@ local values. Deployed values are in `infra/ecs.tf`.
 | `PREFIX`                                                               | `/api/v1`                                     | same                        | Start of every path                                                         |
 | `TRUST_PROXY_HOPS`                                                     | `0`                                           | `2`                         | Proxies in front. With a wrong number, visitors share or fake addresses     |
 | `APP_VERSION`                                                          | `dev`                                         | the commit                  | Shown in Swagger                                                            |
-| `CDN`                                                                  | `http://localhost:8080/api/v1/files/download` | the site's address          | Start of `src` of a file                                                    |
+| `CDN`                                                                  | `http://localhost:8080/api/v1/files/download` | the site's address          | Start of the address in `cover`                                             |
 | `THROTTLE_TTL`, `THROTTLE_LIMIT`                                       | `60`, `100`                                   | same                        | Rate limit: seconds and requests. The API doesn't start with invalid values |
 | `CORS_ORIGIN`, `CORS_CREDENTIALS`                                      | `["http://localhost:8080"]`, `true`           | the site, `true`            | Other sites that may call the API from a browser                            |
 | `SWAGGER_MODULE`                                                       | `true`                                        | dev `true`, prod `false`    | `/api/docs`                                                                 |
@@ -215,8 +224,6 @@ Kept from the first version, because clients may rely on them or because fixing 
 - **Some files stay in storage without a row:** all files of a deleted user, and a file whose removal from storage
   failed. The second is logged, and the request still succeeds.
 - **Database errors in some queries look like "not found" or "already exists"**, without a line in the log.
-- `ErrorTypeEnum` has `AUTH_PASSWORDS_DO_NOT_MATCH`, which nothing sends, and `USER_ALREADY_EXIST` has the value
-  `USER_ALREADY_EXISTS`.
 
 ## Not included
 

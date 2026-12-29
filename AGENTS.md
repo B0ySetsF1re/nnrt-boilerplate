@@ -72,8 +72,9 @@ an API module, a web page, a migration, tRPC and capacity. They are plain Markdo
 
 ## Never
 
-- Never run `terraform apply` or `terraform destroy`, or `scripts/infra.sh`, in any form. Deployments go
-  through the `CD` and `Destroy` workflows, and a person starts those.
+- Never run `terraform apply`, `terraform destroy` or `scripts/infra.sh`, in any form.
+- Never start or repeat a workflow, with `gh workflow run`, `gh run rerun` or `gh api`. `CD` and `Destroy`
+  deploy and destroy for real, and only a person starts them.
 - Never edit `CHANGELOG.md` or a `version` in a `package.json`.
 - Never turn on `TYPEORM_DROP_SCHEMA` outside local development and tests.
 - Never edit `apps/api/src/database/sample-admin`, or a migration that has been deployed.

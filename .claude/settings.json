@@ -39,7 +39,18 @@
       "Bash(*sh -*c *terraform*apply*)",
       "Bash(*sh -*c *terraform*destroy*)",
       "Bash(*infra.sh deploy*)",
-      "Bash(*infra.sh destroy*)"
+      "Bash(*infra.sh destroy*)",
+      "Bash(* terraform apply*)",
+      "Bash(* terraform destroy*)",
+      "Bash(gh *workflow* run*)",
+      "Bash(gh *rerun*)",
+      "Bash(gh *dispatches*)",
+      "Bash(* gh *workflow* run*)",
+      "Bash(* gh *rerun*)",
+      "Bash(* gh *dispatches*)",
+      "Bash(*/gh *workflow* run*)",
+      "Bash(*/gh *rerun*)",
+      "Bash(*/gh *dispatches*)"
     ]
   },
   "hooks": {

@@ -37,6 +37,8 @@ Nothing here limits what you spend. In AWS, set up a budget with an alert under 
 - An AWS account, and administrator access to it. Not the root user.
 - A GitHub repository with this code. **If it is private, it needs GitHub Pro, Team or Enterprise:** on the free plan,
   private repositories have no environment variables and no branch limits for environments, and `CD` needs both.
+- **`master` as the default branch of that repository, with this code on it.** GitHub offers a workflow to run by hand only
+  if its file is on the default branch. To deploy dev you also need a second branch, for example `develop`, pushed too.
 - Node 26 and Terraform 1.17 through [mise](https://mise.jdx.dev) (`mise install`), the
   [AWS CLI](https://aws.amazon.com/cli/), the [GitHub CLI](https://cli.github.com) and `jq`.
 - A project name: lowercase letters, digits and single hyphens, at most 23 characters, starting with a letter. Every
@@ -53,7 +55,7 @@ aws sts get-caller-identity
 Creates what must exist before the first deployment: the bucket for Terraform's state, four image repositories, and
 one role per environment that GitHub may use. There are no AWS keys to store anywhere.
 
-GitHub names a repository in one of two ways when it signs in to AWS. Get its ids:
+GitHub names a repository in one of two ways when it signs in to AWS. Get its ids, after `gh auth login`:
 
 ```sh
 gh api repos/<owner>/<name> --jq '.owner.id, .id'
@@ -86,7 +88,13 @@ terraform init -migrate-state \
   -backend-config="bucket=<state_bucket>" -backend-config="region=<region>"
 ```
 
-Commit the changed `versions.tf`. Then delete the local `terraform.tfstate` and `terraform.tfstate.backup`.
+Check that the record has arrived. This reads it from S3 and must list the bucket, the repositories and the roles:
+
+```sh
+terraform state list
+```
+
+Only then delete the local `terraform.tfstate` and `terraform.tfstate.backup`. Commit the changed `versions.tf`.
 
 ## 3. GitHub
 
@@ -119,13 +127,15 @@ it then needs a key:
 
 **Approvals.** With required reviewers on an environment, GitHub may ask several times in one run, because several jobs
 use the environment. In private repositories, reviewers need GitHub Enterprise. Don't add apps as custom protection
-rules: jobs that only need the environment's variables set `deployment: false`, and those jobs fail with such a rule.
+rules: some jobs here set `deployment: false`, and
+[GitHub lets those fail with such a rule](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).
 
 ## 4. Deploy dev
 
 **From here on it costs money**, see [above](#what-it-costs).
 
-On GitHub: Actions, CD, Run workflow, and choose any branch but `master`. The first run creates the database and
+On GitHub: Actions, CD, Run workflow, and choose any branch but `master`. If `CD` isn't in the list, its file isn't on
+the default branch yet. The first run creates the database and
 CloudFront, which takes AWS a while. The new address can take some minutes more until it works everywhere, and the run
 waits up to 10 minutes for that. The address is at the end of the log and on the page of the environment.
 
@@ -173,10 +183,14 @@ aws logs tail /<project>/<environment>/api --region <region> --since 10m
 
 ### A domain of your own
 
-In AWS Certificate Manager, request a certificate for the domain in `us-east-1`, for CloudFront, and one in your region, for
-the load balancer. If your region is `us-east-1`, one is enough. When they are issued, set `domain_name`,
-`cloudfront_certificate_arn` and `alb_certificate_arn` in the `.tfvars` file and run `CD`. Point the domain at the output
-`cloudfront_domain`, with a CNAME record, or an ALIAS record for a domain without a prefix.
+The environment has to be deployed already.
+
+1. In AWS Certificate Manager, request a certificate for the domain in `us-east-1`, for CloudFront, and one in your
+   region, for the load balancer. If your region is `us-east-1`, one is enough. Wait until they are issued.
+2. Point the domain at the output `cloudfront_domain` (see [Terraform by hand](#terraform-by-hand)), with a CNAME record,
+   or an ALIAS record for a domain without a prefix. Do this before the next step: `CD` checks the new domain for up to 10
+   minutes, and the run fails if it doesn't answer by then. The deployment itself stays.
+3. Set `domain_name`, `cloudfront_certificate_arn` and `alb_certificate_arn` in the `.tfvars` file and run `CD`.
 
 The site answers with errors for some minutes while this changes, and the old `cloudfront.net` address stops working. The
 same happens when you remove the domain.

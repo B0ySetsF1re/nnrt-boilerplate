@@ -35,7 +35,10 @@ export POSTGRES_PORT=55432 TYPEORM_PORT=55432
 ```
 
 The API needs port 8080 and the web app 3000. To move the API, for example to 8090:
-`PORT=8090 API_URL=http://localhost:8090 npm run dev`.
+
+```sh
+PORT=8090 API_URL=http://localhost:8090 CDN=http://localhost:8090/api/v1/files/download npm run dev
+```
 
 ## Everyday commands
 
@@ -50,8 +53,7 @@ The API needs port 8080 and the web app 3000. To move the API, for example to 80
 | `docker compose --profile app up -d --build --wait` | Runs both apps from their images, on the same ports      |
 | `docker compose --profile app down -v`              | Stops them and Postgres, and deletes their data          |
 
-Start Postgres alone with `docker compose up -d --wait postgres`. Commits are checked and formatted, and every push runs
-`npm test`, so pushing needs Postgres too.
+Start Postgres alone with `docker compose up -d --wait postgres`.
 
 ## Read more
 
@@ -65,8 +67,12 @@ Start Postgres alone with `docker compose up -d --wait postgres`. Commits are ch
 ## Working with Claude Code
 
 Start `claude` in the root of the repository, not in a folder below it: the project's settings are only read there. They
-allow everyday commands, block `terraform apply` and `terraform destroy`, and format files after each edit. The blocking
-catches mistakes, not intent. What really protects AWS is that your terminal isn't signed in to it.
+allow everyday commands, block `terraform apply`, `terraform destroy` and `gh workflow run`, and format files after each
+edit. The blocking catches mistakes, not intent: a script can get around it. What really protects your site is a terminal
+that is signed in neither to AWS nor to GitHub. **A signed-in `gh` is enough to deploy or destroy**, through the workflows.
+
+`terraform test` runs without asking. A test file without `mock_provider "aws"` would create real, paid resources if the
+terminal is signed in to AWS.
 
 The Superpowers plugin is turned on but has to be installed once per copy:
 

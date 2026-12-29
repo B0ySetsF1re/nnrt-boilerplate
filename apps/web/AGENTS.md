@@ -20,5 +20,3 @@ root. Read the page you need before using a Next feature: it changes between ver
 - A `public/` folder needs a `COPY` line in the last stage of the `Dockerfile`.
 - Tests are `app/**/*.spec.ts` and `lib/**/*.spec.ts`. There is no setup for rendering components, so
   keep logic in `lib`.
-- Next can write an `AGENTS.md` here by itself. That is off in `next.config.ts` (`agentRules`), since
-  this file is written by hand.
