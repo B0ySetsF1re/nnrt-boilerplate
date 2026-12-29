@@ -66,16 +66,6 @@ describe('POST /files', () => {
     });
   });
 
-  // Recorded, not wanted: `owner` carries the uploader's password hash. Kept apart from the test
-  // above so that removing the hash changes only this one.
-  it('returns the password hash inside owner', async () => {
-    const { token } = await signUp();
-
-    const { owner } = await upload(token);
-
-    expect(keysOf(owner)).toEqual(['id', 'password', 'role']);
-  });
-
   it('stores a JPEG and keeps the case of its extension', async () => {
     const { token } = await signUp();
 
