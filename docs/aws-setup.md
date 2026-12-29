@@ -34,7 +34,8 @@ Nothing here limits what you spend. In AWS, set up a budget with an alert under 
 
 ## What you need
 
-- An AWS account, and administrator access to it. Not the root user.
+- An AWS account, and administrator access to it. Not the root user. A new account may start with
+  [lower limits for containers](https://docs.aws.amazon.com/general/latest/gr/ecs-service.html#service-quotas-fargate).
 - A GitHub repository with this code. **If it is private, it needs GitHub Pro, Team or Enterprise:** on the free plan,
   private repositories have no environment variables and no branch limits for environments, and `CD` needs both.
 - **`master` as the default branch of that repository, with this code on it.** GitHub offers a workflow to run by hand only
@@ -115,9 +116,10 @@ the environment, so without this any branch could deploy production.
 | `SKIP_RELEASE`    | Optional. `true`: `CD` on `master` deploys without a new version                     |
 | `DRAFT_RELEASE`   | Optional. `true`: releases on GitHub start as drafts                                 |
 
-**Protecting `master`**, if you want to: require a pull request and the checks `Quality`, `API tests`,
-`Web tests and build`, `Smoke test`, `Terraform` and `Semantic PR validate`. `CD` pushes the release commit to `master`, so
-it then needs a key:
+**Protect `master` before you deploy production.** `CD` doesn't look at the result of `CI`: without this rule, code whose
+tests fail can be merged, released and deployed. Under Settings, Rules, Rulesets, add a ruleset for `master` that requires a
+pull request and the checks `Quality`, `API tests`, `Web tests and build`, `Smoke test`, `Terraform` and
+`Semantic PR validate`. `CD` pushes the release commit to `master`, so it then needs a key:
 
 1. `ssh-keygen -t ed25519 -N '' -f release-key` makes two files.
 2. Add `release-key.pub` as a deploy key with write access (Settings, Deploy keys).

@@ -241,6 +241,8 @@ firewall, and tRPC ([docs/trpc.md](docs/trpc.md) has the steps).
 - [ ] Anyone may sign up, or `POST /auth/signup` is removed.
 - [ ] Only `master` can deploy to the GitHub environment `prod`, see
       [docs/aws-setup.md](docs/aws-setup.md#3-github).
+- [ ] `master` only takes changes that passed `CI`, see [docs/aws-setup.md](docs/aws-setup.md#3-github). `CD` doesn't
+      check that.
 - [ ] You accept what a dev deployment can do to production in the same AWS account, see
       [docs/infrastructure.md](docs/infrastructure.md#dev-and-production-share-an-account).
 - [ ] `infra/envs/prod.tfvars`: `deletion_protection = true`, and the capacity fits. With `count = 1`, a container
