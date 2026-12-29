@@ -47,3 +47,7 @@ bpn.env
 *.tfstate
 *.tfstate.*
 *.tfplan
+
+# Personal to each user of Claude Code
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

@@ -2,7 +2,7 @@
 
 tRPC is not installed. These steps add a router to the API at `/api/trpc` and call it from a
 server component, with the types going from the API to the web app and no build step in between.
-They were tested on commit `22d8e71` of the starter, with `@trpc/server` and `@trpc/client` 11.37.2
+They were tested on commit `fcf9546` of the starter, with `@trpc/server` and `@trpc/client` 11.37.2
 and `zod` 4.6.7. The new files are given whole; where your code has moved on, adapt the changes.
 
 `/api/v1` stays as it is. The load balancer already sends `/api/*` to the API, so deployment needs
@@ -362,11 +362,14 @@ import type { AddressInfo } from 'node:net';
 
 import type { NestNodeApplication } from '@nestjs/platform-node';
 import { Test } from '@nestjs/testing';
+import { UserRoleEnum } from '@repo/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../app.module.js';
 import { configureApp, createAdapter } from '../app.setup.js';
 import { ConfigService } from '../config/index.js';
+
+import { type Context, adminProcedure, router } from './trpc.js';
 
 const LIMIT = 10;
 
@@ -432,6 +435,16 @@ describe('/api/trpc', () => {
     expect(user).not.toHaveProperty('password');
   });
 
+  // No procedure uses it yet, so this one has a router of its own.
+  it('should let only admins use an adminProcedure', async () => {
+    const admin = router({ secret: adminProcedure.query(() => 'secret') });
+    const call = (role: UserRoleEnum) =>
+      admin.createCaller({ user: { id: '1', role } } as Context).secret();
+
+    await expect(call(UserRoleEnum.ADMIN)).resolves.toBe('secret');
+    await expect(call(UserRoleEnum.USER)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('should count tRPC requests against the rate limit', async () => {
     const statuses: number[] = [];
     for (let i = 0; i <= LIMIT; i++) statuses.push((await database({ timeoutMs: 1000 })).status);
@@ -458,8 +471,15 @@ curl 'http://localhost:3000/api/trpc/database?input=%7B%22timeoutMs%22%3A1000%7D
 ```
 
 To see the type reach the web app, change `1000` to `'1000'` in `apps/web/lib/trpc.ts`:
-`npm run typecheck` must fail. Run `docker compose --profile app up -d --build --wait` to try the
-images.
+`npm run typecheck` must fail. Change it back.
+
+Last, try the images. They use the same ports, so stop `npm run dev` first:
+
+```sh
+docker compose --profile app up -d --build --wait
+curl 'http://localhost:8080/api/trpc/database?input=%7B%22timeoutMs%22%3A1000%7D'
+docker compose --profile app down -v
+```
 
 ## What protects `/api/trpc`
 
@@ -501,8 +521,9 @@ Checked by sending requests.
 
 ## Adding a procedure
 
-1. Add it to `router.ts`, from `publicProcedure`, `protectedProcedure` or `adminProcedure`, with
-   `.input()` and `.query()` or `.mutation()`.
+1. Add it to `router.ts`, with `.input()` and `.query()` or `.mutation()`. Start from
+   `protectedProcedure`, or `adminProcedure` for admins only. **`publicProcedure` is open to everyone
+   on the internet**, without signing in.
 2. Add what it needs to `Context` in `trpc.ts`, and provide that in `trpc.controller.ts`. A service
    from another module has to be exported by it and imported by `TrpcModule`.
 3. In a server component, call `(await trpcClient()).name.query(input)` or `.mutate(input)`.

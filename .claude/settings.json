@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm ci)",
+      "Bash(npm install)",
+      "Bash(npm run dev)",
+      "Bash(npm run build *)",
+      "Bash(npm run build:contracts)",
+      "Bash(npm run lint *)",
+      "Bash(npm run format *)",
+      "Bash(npm run format:check *)",
+      "Bash(npm run typecheck *)",
+      "Bash(npm test *)",
+      "Bash(npm run test *)",
+      "Bash(npm run test:e2e *)",
+      "Bash(npm audit *)",
+      "Bash(npm view *)",
+      "Bash(terraform fmt *)",
+      "Bash(terraform -chdir=infra init -backend=false *)",
+      "Bash(terraform -chdir=infra validate *)",
+      "Bash(terraform -chdir=infra test *)",
+      "Bash(terraform -chdir=infra/bootstrap init -backend=false *)",
+      "Bash(terraform -chdir=infra/bootstrap validate *)",
+      "Bash(terraform -chdir=infra/bootstrap test *)"
+    ],
+    "ask": ["Bash(npm audit *fix*)"],
+    "deny": [
+      "Bash(terraform apply *)",
+      "Bash(terraform destroy *)",
+      "Bash(terraform * apply*)",
+      "Bash(terraform * destroy*)",
+      "Bash(*/terraform *apply*)",
+      "Bash(*/terraform *destroy*)",
+      "Bash(mise *terraform*apply*)",
+      "Bash(mise *terraform*destroy*)",
+      "Bash(*/mise *terraform*apply*)",
+      "Bash(*/mise *terraform*destroy*)",
+      "Bash(*sh -*c *terraform*apply*)",
+      "Bash(*sh -*c *terraform*destroy*)",
+      "Bash(*infra.sh deploy*)",
+      "Bash(*infra.sh destroy*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format.mjs"],
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  }
+}
