@@ -337,7 +337,7 @@ describe('FilesService', () => {
         expect((await service.selectAll(new SelectFilesDto(), user)).total).toBe(3);
       });
 
-      it('should list nothing for an owner without an id', async () => {
+      it('should refuse an owner without an id', async () => {
         await expect(service.selectAll(undefined, { id: undefined })).rejects.toThrow();
       });
 
