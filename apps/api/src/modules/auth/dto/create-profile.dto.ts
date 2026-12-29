@@ -23,6 +23,9 @@ export class CreateProfileDto extends PickType(CreateUserDto, [
   /**
    * [description]
    */
+  // SWC records the enum object as the type, and class-transformer fails when it calls that for an
+  // object or an array. tsc recorded String. @Type isn't enough: arrays use the recorded type.
+  @Reflect.metadata('design:type', String)
   @IsEnum(CreateProfileRole)
   @ApiProperty({ enum: CreateProfileRole, examples: CreateProfileRole })
   public readonly role: UserRoleEnum;

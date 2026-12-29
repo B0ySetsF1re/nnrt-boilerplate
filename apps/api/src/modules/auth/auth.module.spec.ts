@@ -10,6 +10,7 @@ import { DatabaseModule } from '../../database/index.js';
 
 import { AuthModule } from './auth.module.js';
 import { AuthService } from './auth.service.js';
+import { JwtStrategy } from './strategies/index.js';
 
 describe('AuthModule', () => {
   let module: TestingModule;
@@ -55,5 +56,12 @@ describe('AuthModule', () => {
     const secret = '12345678901234567890123456789012';
     const { token } = await signUp({ PASSPORT_SECRET: secret });
     expect(new JwtService().verify(token, { secret })).toHaveProperty('id');
+  });
+
+  it('should not load the password hash to check a token', async () => {
+    const { token } = await signUp({});
+    const user = await module.get(JwtStrategy).validate(module.get(JwtService).decode(token));
+    expect(user.role).toBe(UserRoleEnum.USER);
+    expect(user).not.toHaveProperty('password');
   });
 });

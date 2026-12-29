@@ -51,7 +51,7 @@ export class AuthService {
    * @param password
    */
   public async createToken({ email, password }: CredentialsDto): Promise<JwtResponseDto> {
-    const user = await this.validateUser({ email });
+    const user = await this.validateUser({ email }, { withPassword: true });
     if (bcrypt.compareSync(password, user.password)) return this.generateToken(user);
     throw new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS);
   }
@@ -68,14 +68,18 @@ export class AuthService {
   /**
    * [description]
    * @param data
+   * @param access withPassword also reads the password hash. Only sign-in needs it
    */
-  public async validateUser(data: Partial<UserEntity>): Promise<UserEntity> {
+  public async validateUser(
+    data: Partial<UserEntity>,
+    { withPassword = false }: { withPassword?: boolean } = {},
+  ): Promise<UserEntity> {
+    const select = ['id', 'ppid', 'role', ...(withPassword ? ['password'] : [])];
     return this.usersService
       .selectOne(
         data as FindOptionsWhere<UserEntity>,
-        { loadEagerRelations: false, select: ['id', 'ppid', 'role', 'password'] },
-        // The only read that needs the password hash.
-        { withHidden: true },
+        { loadEagerRelations: false, select },
+        { withHidden: withPassword },
       )
       .catch(() => {
         throw new UnauthorizedException(ErrorTypeEnum.AUTH_INCORRECT_CREDENTIALS);
