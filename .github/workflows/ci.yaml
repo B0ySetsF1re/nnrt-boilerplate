@@ -124,7 +124,8 @@ jobs:
 
   smoke:
     name: Smoke test
-    runs-on: ubuntu-latest
+    # The architecture that runs on AWS, which CD also builds for.
+    runs-on: ubuntu-24.04-arm
     # A little more than the script's own time limits.
     timeout-minutes: 30
     steps:
