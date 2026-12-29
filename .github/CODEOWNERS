@@ -1,3 +1,6 @@
-# Whoever can change these can change what is deployed.
+# What decides how the project is built and deployed, and this file itself.
 .github/workflows/ @B0ySetsF1re
+infra/ @B0ySetsF1re
 scripts/ @B0ySetsF1re
+Dockerfile @B0ySetsF1re
+.github/CODEOWNERS @B0ySetsF1re

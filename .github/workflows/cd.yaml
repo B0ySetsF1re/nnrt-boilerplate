@@ -90,11 +90,10 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-          # Only for a protected master, see "Push the release". Without it, the job's own token pushes.
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          persist-credentials: false
 
-      # Commits and tags only here on the runner. It would pull newer commits, which nobody has
-      # checked, and could push the tag although master refuses the commit.
+      # Commits and tags only here on the runner, and has nothing to sign in with. It would pull newer
+      # commits, which nobody has checked, and could push the tag although master refuses the commit.
       - name: Conventional Changelog Action
         id: changelog
         uses: TriPSs/conventional-changelog-action@v6.5.0
@@ -112,35 +111,27 @@ jobs:
       # The commit says [skip ci], so it starts no workflow, whoever pushes it.
       - name: Push the release
         id: push
-        run: |
-          if ! git push --atomic origin HEAD:refs/heads/master "refs/tags/$TAG"; then
-            echo "::error title=Nothing was released::GitHub refused the push of $TAG. See the end of this step's log."
-            echo 'If it says "fetch first" or "non-fast-forward": master has new commits. Start a new CD run.'
-            echo '"Re-run jobs" takes the old commit again and does not help.'
-            echo 'If it says "protected branch" or "rule violations": this job may not push to master. Create an'
-            echo 'SSH key, add its public half as a deploy key with write access, add "Deploy keys" to the bypass'
-            echo 'list of the ruleset for master, and save its private half as the secret RELEASE_DEPLOY_KEY of the'
-            echo 'environment prod. Or set the variable SKIP_RELEASE to true to deploy without releases.'
-            exit 1
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: scripts/push-release.sh "$TAG" >> "$GITHUB_OUTPUT"
         env:
           TAG: ${{ steps.changelog.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          # Only for a protected master. Without it, the job's own token pushes.
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
+      # The version is published by now, so a failure here only warns, and the deployment goes on.
       - name: Create Release
         run: |
           options=()
-          if [[ $DRAFT_RELEASE == true ]]; then options+=(--draft); fi
+          if [[ $DRAFT == true ]]; then options+=(--draft); fi
           if ! printf '%s\n' "$NOTES" |
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file - "${options[@]}"; then
-            echo "::error title=$TAG has no GitHub release::The version, changelog and tag are on master already. Create the release by hand from the tag $TAG, or leave it out, and start CD again. That makes another version."
-            exit 1
+            timeout 120 gh release create "$TAG" --verify-tag --title "$TAG" --notes-file - "${options[@]}"; then
+            echo "::warning title=$TAG has no GitHub release::Its commit and tag are on master, and the run goes on. To create the release by hand: gh release create $TAG --verify-tag --title $TAG --notes 'See CHANGELOG.md' ${options[*]}"
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.changelog.outputs.tag }}
           NOTES: ${{ steps.changelog.outputs.clean_changelog }}
-          DRAFT_RELEASE: ${{ vars.DRAFT_RELEASE }}
+          DRAFT: ${{ vars.DRAFT_RELEASE == 'true' }}
 
   images:
     name: Image ${{ matrix.app }}
@@ -219,7 +210,7 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
-    # Terraform has its own time limits. This one must not interrupt it.
+    # Shorter than the AWS session below, so that Terraform can save its state until the end.
     timeout-minutes: 90
     needs: [release, images]
     if: ${{ !cancelled() && needs.images.result == 'success' }}
@@ -263,6 +254,8 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+          # Two hours, the most that the role allows (infra/bootstrap).
+          role-duration-seconds: 7200
 
       # exec: so that cancelling the run reaches the script, which lets Terraform end properly.
       - name: Deploy

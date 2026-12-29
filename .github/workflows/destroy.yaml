@@ -25,7 +25,7 @@ jobs:
   destroy:
     name: Destroy ${{ inputs.environment }}
     runs-on: ubuntu-latest
-    # Terraform has its own time limits. This one must not interrupt it.
+    # Shorter than the AWS session below, so that Terraform can save its state until the end.
     timeout-minutes: 90
     environment:
       name: ${{ inputs.environment }}
@@ -74,6 +74,8 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+          # Two hours, the most that the role allows (infra/bootstrap).
+          role-duration-seconds: 7200
 
       # exec: so that cancelling the run reaches the script, which lets Terraform end properly.
       - name: Destroy

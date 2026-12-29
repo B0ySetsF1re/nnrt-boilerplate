@@ -192,6 +192,10 @@ resource "aws_iam_role" "deploy" {
   name        = "${var.project}-deploy-${each.key}"
   description = "GitHub Actions deploys ${each.value.name} with this role"
 
+  # In seconds. Has to outlast the jobs that run Terraform, or it can't save its state at the end.
+  # cd.yaml and destroy.yaml ask for this much; everything else gets AWS's usual hour.
+  max_session_duration = 7200
+
   # Only workflow jobs that run in this GitHub environment of the repository. Who may start those,
   # and from which branch, is set in GitHub.
   assume_role_policy = jsonencode({

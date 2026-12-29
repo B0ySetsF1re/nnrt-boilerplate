@@ -16,36 +16,51 @@ cd "$(dirname "$0")/../infra"
 settings="envs/$environment.tfvars"
 plan="$environment.tfplan"
 changing=false
+cancelled=false
+child=
 export TF_IN_AUTOMATION=true TF_INPUT=false
+
+# When a run is cancelled, GitHub sends Ctrl+C to this script only, and kills everything 10 seconds
+# later. So the signal is passed on, and Terraform stops waiting, saves the state and unlocks it. Only
+# once: at a second one it would quit without saving.
+pass_on() {
+  if [[ $cancelled == true && -n $child ]]; then
+    kill -INT "$child" 2>/dev/null || true
+    child=
+  fi
+}
+trap 'cancelled=true; pass_on' INT TERM
+
+# Runs Terraform, and nothing more once the run is cancelled, whichever command was running then.
+interruptible() {
+  [[ $cancelled == false ]] || exit 130
+  local status=0 pid
+  terraform "$@" &
+  pid=$!
+  child=$pid
+  pass_on
+  wait "$pid" || status=$?
+  # A signal ends the wait, not Terraform.
+  while kill -0 "$pid" 2>/dev/null; do
+    status=0
+    wait "$pid" || status=$?
+  done
+  child=
+  [[ $cancelled == false ]] || exit 130
+  return "$status"
+}
 
 # Always, and right before the rest: .terraform remembers the environment of the last init, and a
 # destroy would take that one, whatever the settings say.
 init() {
-  terraform init -reconfigure -lockfile=readonly \
+  interruptible init -reconfigure -lockfile=readonly \
     -backend-config="bucket=$TF_STATE_BUCKET" \
     -backend-config="key=$environment/terraform.tfstate" \
     -backend-config="region=$TF_VAR_region"
 }
 
-# Runs Terraform so that it can end properly. When a run is cancelled, GitHub sends Ctrl+C to this
-# script only, and kills everything 10 seconds later. Passed on, Terraform stops waiting, saves the
-# state and unlocks it.
-interruptible() {
-  local status=0
-  terraform "$@" &
-  child=$!
-  trap 'trap "" INT TERM; kill -INT "$child" 2>/dev/null || true' INT TERM
-  wait "$child" || status=$?
-  # A signal ends the wait, not Terraform.
-  while kill -0 "$child" 2>/dev/null; do
-    status=0
-    wait "$child" || status=$?
-  done
-  trap - INT TERM
-  return "$status"
-}
-
 apply() {
+  [[ $cancelled == false ]] || exit 130
   changing=true
   interruptible apply "$plan"
 }
@@ -67,7 +82,10 @@ EOF
 }
 
 explain() {
-  if [[ $changing == false ]]; then
+  if [[ $changing == false && $cancelled == true ]]; then
+    echo "::error::The $action of $environment was cancelled before it changed anything."
+    explain_state
+  elif [[ $changing == false ]]; then
     echo "::error::The $action of $environment stopped before it changed anything. Fix the cause above, then start the workflow again."
     explain_state
   else

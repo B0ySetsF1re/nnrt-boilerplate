@@ -87,6 +87,11 @@ run "github_trust" {
     ])
     error_message = "Each deploy role may be used only by its own GitHub environment of this repository."
   }
+  # cd.yaml and destroy.yaml ask for 7200 seconds. AWS refuses the sign-in if the role allows less.
+  assert {
+    condition     = alltrue([for role in aws_iam_role.deploy : role.max_session_duration == 7200])
+    error_message = "The deploy roles must allow sessions of two hours, or no deployment can sign in."
+  }
   assert {
     condition = output.deploy_role_arns == {
       dev  = "arn:aws:iam::123456789012:role/shop-deploy-dev"
