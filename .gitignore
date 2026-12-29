@@ -4,6 +4,8 @@ dist
 .next
 next-env.d.ts
 *.tsbuildinfo
+# Written by the Swagger plugin during the build
+/apps/api/src/metadata.ts
 
 # Uploads of local runs. The image belongs to the sample admin
 /apps/api/static/*

@@ -1,0 +1,62 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { type RunningApi, freePort, startApi } from './setup/api.js';
+
+/** Needs Docker: this Postgres is stopped during the test, so it can't be the one others use. */
+describe('without a database', () => {
+  const container = `nftbp-e2e-${randomUUID().slice(0, 8)}`;
+  const docker = async (...args: string[]) =>
+    (await promisify(execFile)('docker', args)).stdout.trim();
+
+  let api: RunningApi;
+
+  beforeAll(async () => {
+    const port = await freePort();
+    const password = ['-e', 'POSTGRES_PASSWORD=postgres'];
+    const publish = ['-p', `127.0.0.1:${port}:5432`];
+    await docker('run', '-d', '--name', container, ...password, ...publish, 'postgres:18-alpine');
+
+    const ready = () =>
+      docker('exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres').then(
+        () => true,
+        () => false,
+      );
+    while (!(await ready())) await setTimeout(200);
+
+    api = await startApi({
+      TYPEORM_HOST: '127.0.0.1',
+      TYPEORM_PORT: `${port}`,
+      TYPEORM_DATABASE: 'postgres',
+      TYPEORM_USERNAME: 'postgres',
+      TYPEORM_PASSWORD: 'postgres',
+    });
+  });
+
+  afterAll(async () => {
+    await api?.stop();
+    await docker('rm', '-f', '-v', container);
+  });
+
+  it('should keep answering status/live', async () => {
+    const get = async (path: string) => {
+      const response = await fetch(`${api.origin}/api/v1${path}`);
+      return { status: response.status, body: await response.json() };
+    };
+    const live = { status: 200, body: { error: 'Ok', data: { status: 'ok' } } };
+    expect(await get('/status/live')).toEqual(live);
+    expect((await get('/status')).status).toBe(200);
+
+    await docker('stop', container);
+
+    expect(await get('/status')).toEqual({
+      status: 503,
+      body: { error: { database: { status: 'down' } }, statusCode: 503, message: [null] },
+    });
+    expect(await get('/status/live')).toEqual(live);
+  });
+});

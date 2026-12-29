@@ -65,11 +65,13 @@ export class FilesController {
   // The DTO describes the sorting of /users, which differs.
   @ApiQuery({
     name: 'asc',
+    required: false,
     description:
       'Columns to sort by, lowest first. Without asc and desc, files are in upload order. An unknown column is refused',
   })
   @ApiQuery({
     name: 'desc',
+    required: false,
     description:
       'Columns to sort by, highest first. They come after the columns in asc, and win if a column is in both',
     default: [],
