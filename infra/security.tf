@@ -100,7 +100,7 @@ resource "aws_vpc_security_group_ingress_rule" "cloudfront" {
 # The deploy role can only create roles with these names and this boundary: see infra/bootstrap.
 
 locals {
-  task_boundary_arn = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-task-boundary"
+  task_boundary_arn = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-task-boundary-${var.environment}"
 
   assumed_by_tasks = jsonencode({
     Version = "2012-10-17"

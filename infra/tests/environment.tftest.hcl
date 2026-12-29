@@ -3,7 +3,8 @@
 
 mock_provider "aws" {
   # A plan normally shows generated values, such as ARNs, as unknown. The types listed here get
-  # these values instead, so that the tests can read what depends on them.
+  # these values instead, so that the tests can read what depends on them. Where there are several of
+  # a type, each one gets its own value further down. Otherwise the tests couldn't tell them apart.
   override_during = plan
 
   mock_data "aws_caller_identity" {
@@ -20,8 +21,8 @@ mock_provider "aws" {
   }
   mock_data "aws_ecr_repository" {
     defaults = {
-      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/app"
-      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/app"
+      arn            = "any"
+      repository_url = "any"
     }
   }
 
@@ -35,10 +36,10 @@ mock_provider "aws" {
     defaults = { id = "rtb-public" }
   }
   mock_resource "aws_subnet" {
-    defaults = { id = "subnet-any" }
+    defaults = { id = "any" }
   }
   mock_resource "aws_security_group" {
-    defaults = { id = "sg-any" }
+    defaults = { id = "any" }
   }
   mock_resource "aws_lb" {
     defaults = {
@@ -53,7 +54,7 @@ mock_provider "aws" {
   }
   mock_resource "aws_lb_target_group" {
     defaults = {
-      arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/shop/1"
+      arn = "any"
     }
   }
   mock_resource "aws_cloudfront_distribution" {
@@ -66,22 +67,147 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:s3:::uploads", id = "uploads" }
   }
   mock_resource "aws_cloudwatch_log_group" {
-    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:logs" }
+    defaults = { arn = "any" }
   }
   mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::123456789012:role/any", id = "any" }
+    defaults = { arn = "any", id = "any" }
   }
   mock_resource "aws_ecs_cluster" {
     defaults = { arn = "arn:aws:ecs:us-east-1:123456789012:cluster/shop", id = "shop" }
   }
   mock_resource "aws_ecs_task_definition" {
-    defaults = { arn = "arn:aws:ecs:us-east-1:123456789012:task-definition/shop:1" }
+    defaults = { arn = "any" }
   }
   mock_resource "aws_ssm_parameter" {
-    defaults = { arn = "arn:aws:ssm:us-east-1:123456789012:parameter/any" }
+    defaults = { arn = "any" }
   }
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/srv-1" }
+  }
+
+  override_data {
+    target = data.aws_ecr_repository.app["api"]
+    values = {
+      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-api"
+      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-api"
+    }
+  }
+  override_data {
+    target = data.aws_ecr_repository.app["web"]
+    values = {
+      arn            = "arn:aws:ecr:us-east-1:123456789012:repository/shop-web"
+      repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-web"
+    }
+  }
+  override_resource {
+    target = aws_subnet.public[0]
+    values = {
+      id = "subnet-public-1"
+    }
+  }
+  override_resource {
+    target = aws_subnet.public[1]
+    values = {
+      id = "subnet-public-2"
+    }
+  }
+  override_resource {
+    target = aws_subnet.database[0]
+    values = {
+      id = "subnet-database-1"
+    }
+  }
+  override_resource {
+    target = aws_subnet.database[1]
+    values = {
+      id = "subnet-database-2"
+    }
+  }
+  override_resource {
+    target = aws_security_group.load_balancer
+    values = {
+      id = "sg-load-balancer"
+    }
+  }
+  override_resource {
+    target = aws_security_group.api
+    values = {
+      id = "sg-api"
+    }
+  }
+  override_resource {
+    target = aws_security_group.web
+    values = {
+      id = "sg-web"
+    }
+  }
+  override_resource {
+    target = aws_security_group.database
+    values = {
+      id = "sg-database"
+    }
+  }
+  override_resource {
+    target = aws_lb_target_group.app["api"]
+    values = {
+      arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api/1"
+    }
+  }
+  override_resource {
+    target = aws_lb_target_group.app["web"]
+    values = {
+      arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/web/1"
+    }
+  }
+  override_resource {
+    target = aws_cloudwatch_log_group.app["api"]
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:api"
+    }
+  }
+  override_resource {
+    target = aws_cloudwatch_log_group.app["web"]
+    values = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:web"
+    }
+  }
+  override_resource {
+    target = aws_iam_role.execution
+    values = {
+      arn = "arn:aws:iam::123456789012:role/execution"
+      id  = "execution"
+    }
+  }
+  override_resource {
+    target = aws_iam_role.api
+    values = {
+      arn = "arn:aws:iam::123456789012:role/api"
+      id  = "api"
+    }
+  }
+  override_resource {
+    target = aws_ecs_task_definition.api
+    values = {
+      arn = "arn:aws:ecs:us-east-1:123456789012:task-definition/api:1"
+    }
+  }
+  override_resource {
+    target = aws_ecs_task_definition.web
+    values = {
+      arn = "arn:aws:ecs:us-east-1:123456789012:task-definition/web:1"
+    }
+  }
+  override_resource {
+    target = aws_ssm_parameter.database_password
+    values = {
+      arn = "arn:aws:ssm:us-east-1:123456789012:parameter/database-password"
+    }
+  }
+  override_resource {
+    target = aws_ssm_parameter.jwt_secret
+    values = {
+      arn = "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret"
+    }
   }
 }
 
@@ -284,12 +410,6 @@ run "api_container" {
     error_message = "The API's environment differs from what apps/api/.env.example and startup.ts expect."
   }
   assert {
-    condition = toset([
-      for item in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : item.name
-    ]) == toset(["TYPEORM_PASSWORD", "PASSPORT_SECRET"])
-    error_message = "The database password and the JWT secret should come from Parameter Store."
-  }
-  assert {
     condition = (
       jsondecode(aws_ecs_task_definition.api.container_definitions)[0].linuxParameters.initProcessEnabled &&
       jsondecode(aws_ecs_task_definition.api.container_definitions)[0].portMappings[0].containerPort == 8080 &&
@@ -406,6 +526,159 @@ run "secrets" {
   }
 }
 
+# --- What is connected to what -------------------------------------------------------------------
+
+run "connections" {
+  command = plan
+
+  assert {
+    condition = tomap({
+      for name, rule in aws_vpc_security_group_ingress_rule.internal :
+      name => "${rule.referenced_security_group_id} to ${rule.security_group_id}:${rule.from_port}-${rule.to_port}"
+      }) == tomap({
+      load_balancer_to_api = "sg-load-balancer to sg-api:8080-8080"
+      load_balancer_to_web = "sg-load-balancer to sg-web:3000-3000"
+      web_to_api           = "sg-web to sg-api:8080-8080"
+      api_to_database      = "sg-api to sg-database:5432-5432"
+    })
+    error_message = "Inside the VPC only these four connections are needed. Only the API may reach the database."
+  }
+  assert {
+    condition = tomap({
+      for name, rule in aws_vpc_security_group_egress_rule.internal :
+      name => "${rule.security_group_id} to ${rule.referenced_security_group_id}:${rule.from_port}-${rule.to_port}"
+      }) == tomap({
+      load_balancer_to_api = "sg-load-balancer to sg-api:8080-8080"
+      load_balancer_to_web = "sg-load-balancer to sg-web:3000-3000"
+      web_to_api           = "sg-web to sg-api:8080-8080"
+      api_to_database      = "sg-api to sg-database:5432-5432"
+    })
+    error_message = "Every connection has to be allowed at the sending end as well."
+  }
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.cloudfront.security_group_id == "sg-load-balancer" &&
+      toset([for rule in aws_vpc_security_group_egress_rule.https : rule.security_group_id]) == toset(["sg-api", "sg-web"])
+    )
+    error_message = "CloudFront reaches the load balancer, and only the tasks reach the internet."
+  }
+  assert {
+    condition = (
+      aws_lb.main.security_groups == toset(["sg-load-balancer"]) &&
+      one(aws_ecs_service.api.network_configuration).security_groups == toset(["sg-api"]) &&
+      one(aws_ecs_service.web.network_configuration).security_groups == toset(["sg-web"]) &&
+      aws_db_instance.main.vpc_security_group_ids == toset(["sg-database"]) &&
+      output.api_security_group == "sg-api"
+    )
+    error_message = "Everything should have its own security group."
+  }
+  assert {
+    condition = (
+      aws_db_subnet_group.main.subnet_ids == toset(["subnet-database-1", "subnet-database-2"]) &&
+      aws_db_instance.main.db_subnet_group_name == aws_db_subnet_group.main.name &&
+      toset(aws_route_table_association.public[*].subnet_id) == toset(["subnet-public-1", "subnet-public-2"])
+    )
+    error_message = "The database belongs in the subnets without a route to the internet."
+  }
+  assert {
+    condition = alltrue([
+      for subnets in [
+        aws_lb.main.subnets,
+        one(aws_ecs_service.api.network_configuration).subnets,
+        one(aws_ecs_service.web.network_configuration).subnets,
+        toset(output.task_subnets),
+      ] : subnets == toset(["subnet-public-1", "subnet-public-2"])
+    ])
+    error_message = "The load balancer and the tasks need the public subnets."
+  }
+  assert {
+    condition = (
+      one(aws_lb_listener_rule.api.action).target_group_arn == "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api/1" &&
+      one(aws_lb_listener_rule.web.action).target_group_arn == "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/web/1"
+    )
+    error_message = "/api/* should reach the API, and everything else the web app."
+  }
+  assert {
+    condition = alltrue([
+      for name, service in { api = aws_ecs_service.api, web = aws_ecs_service.web } : (
+        one(service.load_balancer).target_group_arn == "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/${name}/1" &&
+        one(service.load_balancer).container_name == name &&
+        one(service.load_balancer).container_port == aws_lb_target_group.app[name].port &&
+        service.task_definition == "arn:aws:ecs:us-east-1:123456789012:task-definition/${name}:1"
+      )
+    ])
+    error_message = "Each service should run its own task definition behind its own target group."
+  }
+  assert {
+    condition = (
+      one(aws_ecs_service.api.service_registries).registry_arn == aws_service_discovery_service.api.arn &&
+      length(aws_ecs_service.web.service_registries) == 0
+    )
+    error_message = "The private name should lead to the API."
+  }
+}
+
+run "containers_get_their_own_things" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name, task in { api = aws_ecs_task_definition.api, web = aws_ecs_task_definition.web } : (
+        jsondecode(task.container_definitions)[0].image == "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop-${name}:abc123" &&
+        jsondecode(task.container_definitions)[0].logConfiguration.options.awslogs-group == "/shop/dev/${name}"
+      )
+    ])
+    error_message = "Each task should run its own image and write to its own log."
+  }
+  assert {
+    condition = tomap({
+      for secret in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].secrets : secret.name => secret.valueFrom
+      }) == tomap({
+      TYPEORM_PASSWORD = "arn:aws:ssm:us-east-1:123456789012:parameter/database-password"
+      PASSPORT_SECRET  = "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret"
+    })
+    error_message = "The database password and the JWT secret are mixed up or missing."
+  }
+  assert {
+    condition = (
+      aws_ssm_parameter.database_password.name == "/shop/dev/database-password" &&
+      aws_ssm_parameter.jwt_secret.name == "/shop/dev/jwt-secret"
+    )
+    error_message = "The names of the parameters should say what is in them."
+  }
+  # The execution role can read the secrets. Code in the containers must not get it.
+  assert {
+    condition = (
+      aws_ecs_task_definition.api.task_role_arn == "arn:aws:iam::123456789012:role/api" &&
+      aws_ecs_task_definition.web.task_role_arn == null &&
+      aws_ecs_task_definition.api.execution_role_arn == "arn:aws:iam::123456789012:role/execution" &&
+      aws_ecs_task_definition.web.execution_role_arn == "arn:aws:iam::123456789012:role/execution"
+    )
+    error_message = "ECS starts tasks with the execution role. The API's code uses the API role, and web's none."
+  }
+  assert {
+    condition = (
+      aws_iam_role_policy.api_uploads.role == "api" &&
+      aws_iam_role_policy.execution.role == "execution"
+    )
+    error_message = "The permissions are attached to the wrong role."
+  }
+  assert {
+    condition = toset(flatten([
+      for statement in jsondecode(aws_iam_role_policy.execution.policy).Statement : statement.Resource
+      ])) == toset([
+      "*", # signing in to the registry
+      "arn:aws:ecr:us-east-1:123456789012:repository/shop-api",
+      "arn:aws:ecr:us-east-1:123456789012:repository/shop-web",
+      "arn:aws:logs:us-east-1:123456789012:log-group:api:*",
+      "arn:aws:logs:us-east-1:123456789012:log-group:web:*",
+      "arn:aws:ssm:us-east-1:123456789012:parameter/database-password",
+      "arn:aws:ssm:us-east-1:123456789012:parameter/jwt-secret",
+    ])
+    error_message = "ECS needs both images, both logs and both secrets to start the tasks, and nothing else."
+  }
+}
+
 # --- Network and data ----------------------------------------------------------------------------
 
 run "network" {
@@ -440,17 +713,6 @@ run "network" {
       aws_vpc_security_group_ingress_rule.cloudfront.to_port == 80
     )
     error_message = "Only CloudFront should reach the load balancer."
-  }
-  assert {
-    condition = tomap({
-      for name, rule in aws_vpc_security_group_ingress_rule.internal : name => rule.from_port
-      }) == tomap({
-      load_balancer_to_api = 8080
-      load_balancer_to_web = 3000
-      web_to_api           = 8080
-      api_to_database      = 5432
-    })
-    error_message = "Inside the VPC only these four connections are needed."
   }
   assert {
     condition     = alltrue([for rule in aws_vpc_security_group_ingress_rule.internal : rule.cidr_ipv4 == null])
@@ -530,7 +792,7 @@ run "permissions" {
   assert {
     condition = alltrue([
       for role in [aws_iam_role.execution, aws_iam_role.api] : (
-        role.permissions_boundary == "arn:aws:iam::123456789012:policy/shop-task-boundary" &&
+        role.permissions_boundary == "arn:aws:iam::123456789012:policy/shop-task-boundary-dev" &&
         startswith(role.name, "shop-dev-") &&
         jsondecode(role.assume_role_policy).Statement[0].Principal.Service == "ecs-tasks.amazonaws.com"
       )

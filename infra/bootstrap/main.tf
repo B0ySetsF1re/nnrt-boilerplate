@@ -1,6 +1,6 @@
 # What has to exist before the first deployment: a place for Terraform's state, the image
-# repositories, and the role GitHub deploys with. Applied by hand, once per AWS account, by an
-# administrator. Both environments share it.
+# repositories, and the roles GitHub deploys with. Applied by hand, once per AWS account, by an
+# administrator. It covers both environments.
 
 data "aws_caller_identity" "current" {}
 
@@ -15,13 +15,20 @@ locals {
     service => "arn:${local.partition}:${service}:${var.region}:${local.account_id}"
   }
 
-  # Everything infra/ creates is called <project>-dev... or <project>-prod... The deploy role below
-  # is not, so permissions for these names never include the deploy role itself.
-  environments = ["${var.project}-dev", "${var.project}-prod"]
-
-  upload_buckets = [
-    for name in local.environments : "arn:${local.partition}:s3:::${name}-uploads-${local.account_id}"
-  ]
+  # Everything infra/ creates for an environment is called <project>-<environment>... The deploy
+  # roles below are not, so permissions for these names never include a deploy role itself.
+  environments = {
+    dev = {
+      name          = "${var.project}-dev"
+      upload_bucket = "arn:${local.partition}:s3:::${var.project}-dev-uploads-${local.account_id}"
+      other         = "prod"
+    }
+    prod = {
+      name          = "${var.project}-prod"
+      upload_bucket = "arn:${local.partition}:s3:::${var.project}-prod-uploads-${local.account_id}"
+      other         = "dev"
+    }
+  }
 }
 
 # --- Terraform state ---
@@ -122,9 +129,9 @@ resource "aws_ecr_lifecycle_policy" "app" {
 
   repository = each.value.name
 
-  # Both environments use the same repositories. With one rule for all, ten deployments of dev would
-  # delete the image production runs, and production couldn't start another task. AWS never lets a
-  # later rule delete what an earlier one covers.
+  # Both environments use the same repositories, with the tags dev-<commit> and prod-<commit>. One
+  # rule for all would let ten deployments of one environment delete the image the other one runs,
+  # which then couldn't start another task. Images with any other tag are never deleted.
   policy = jsonencode({
     rules = [
       {
@@ -140,11 +147,25 @@ resource "aws_ecr_lifecycle_policy" "app" {
       },
       {
         rulePriority = 2
-        description  = "Keep the last 10 images"
+        description  = "Keep the last 10 dev images"
         selection = {
-          tagStatus   = "any"
-          countType   = "imageCountMoreThan"
-          countNumber = 10
+          tagStatus     = "tagged"
+          tagPrefixList = ["dev-"]
+          countType     = "imageCountMoreThan"
+          countNumber   = 10
+        }
+        action = { type = "expire" }
+      },
+      {
+        # Some builds push an image in several parts, and only the whole has the tag. AWS keeps the
+        # parts for as long as the whole exists.
+        rulePriority = 3
+        description  = "Delete what is left of deleted images"
+        selection = {
+          tagStatus   = "untagged"
+          countType   = "sinceImagePushed"
+          countUnit   = "days"
+          countNumber = 1
         }
         action = { type = "expire" }
       },
@@ -167,12 +188,16 @@ data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
 
+# One role for each environment. Dev usually deploys from any branch, so whoever can push a branch can
+# use its role. That must not be a way into production.
 resource "aws_iam_role" "deploy" {
-  name        = "${var.project}-deploy"
-  description = "GitHub Actions deploys ${var.project} with this role"
+  for_each = local.environments
 
-  # Only workflow jobs that run in the repository's GitHub environment dev or prod. Who may start
-  # those, and from which branch, is set in GitHub.
+  name        = "${var.project}-deploy-${each.key}"
+  description = "GitHub Actions deploys ${each.value.name} with this role"
+
+  # Only workflow jobs that run in this GitHub environment of the repository. Who may start those,
+  # and from which branch, is set in GitHub.
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -187,30 +212,29 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repository}:environment:dev",
-            "repo:${var.github_repository}:environment:prod",
-          ]
+          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:environment:${each.key}"
         }
       }
     }]
   })
 }
 
-# --- What the deploy role may do with IAM ---
+# --- What a deploy role may do with IAM ---
 #
-# infra/ needs roles for its containers, so the deploy role must create roles and write their
+# infra/ needs roles for its containers, so a deploy role must create roles and write their
 # permissions. On its own that would make it an administrator: it could create a role that may do
 # everything, and then use it. The boundary stops that. It is the most a role can ever do, whatever
-# its own policy says, and the deploy role can only touch roles that have it. The deploy role can't
-# change the boundary, remove it from a role, or change its own permissions.
+# its own policy says, and a deploy role can only touch roles that have the boundary of its
+# environment. It can't change the boundary, remove it from a role, or change its own permissions.
 #
 # If the containers need something new in AWS, such as sending email, add it here and apply this
 # folder first. Then give it to the role in infra/security.tf.
 
 resource "aws_iam_policy" "task_boundary" {
-  name        = "${var.project}-task-boundary"
-  description = "The most that the containers of ${var.project} can be allowed to do"
+  for_each = local.environments
+
+  name        = "${var.project}-task-boundary-${each.key}"
+  description = "The most that the containers of ${each.value.name} can be allowed to do"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -218,22 +242,22 @@ resource "aws_iam_policy" "task_boundary" {
       {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
-        Resource = [for arn in local.upload_buckets : "${arn}/*"]
+        Resource = "${each.value.upload_bucket}/*"
       },
       {
         Effect   = "Allow"
         Action   = "s3:ListBucket"
-        Resource = local.upload_buckets
+        Resource = each.value.upload_bucket
       },
       {
         Effect   = "Allow"
         Action   = "ssm:GetParameters"
-        Resource = "${local.regional.ssm}:parameter/${var.project}/*"
+        Resource = "${local.regional.ssm}:parameter/${var.project}/${each.key}/*"
       },
       {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "${local.regional.logs}:log-group:/${var.project}/*"
+        Resource = "${local.regional.logs}:log-group:/${var.project}/${each.key}/*"
       },
       {
         Effect   = "Allow"
@@ -250,8 +274,10 @@ resource "aws_iam_policy" "task_boundary" {
 }
 
 resource "aws_iam_role_policy" "deploy_iam" {
+  for_each = local.environments
+
   name = "iam"
-  role = aws_iam_role.deploy.id
+  role = aws_iam_role.deploy[each.key].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -262,8 +288,8 @@ resource "aws_iam_role_policy" "deploy_iam" {
         Action = [
           "iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:UpdateAssumeRolePolicy",
         ]
-        Resource  = [for name in local.environments : "arn:${local.partition}:iam::${local.account_id}:role/${name}-*"]
-        Condition = { StringEquals = { "iam:PermissionsBoundary" = aws_iam_policy.task_boundary.arn } }
+        Resource  = "arn:${local.partition}:iam::${local.account_id}:role/${each.value.name}-*"
+        Condition = { StringEquals = { "iam:PermissionsBoundary" = aws_iam_policy.task_boundary[each.key].arn } }
       },
       {
         Sid    = "ReadTagAndDeleteRoles"
@@ -272,13 +298,13 @@ resource "aws_iam_role_policy" "deploy_iam" {
           "iam:DeleteRole", "iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies",
           "iam:ListInstanceProfilesForRole", "iam:ListRolePolicies", "iam:TagRole", "iam:UntagRole",
         ]
-        Resource = [for name in local.environments : "arn:${local.partition}:iam::${local.account_id}:role/${name}-*"]
+        Resource = "arn:${local.partition}:iam::${local.account_id}:role/${each.value.name}-*"
       },
       {
         Sid       = "GiveRolesToTasksOnly"
         Effect    = "Allow"
         Action    = "iam:PassRole"
-        Resource  = [for name in local.environments : "arn:${local.partition}:iam::${local.account_id}:role/${name}-*"]
+        Resource  = "arn:${local.partition}:iam::${local.account_id}:role/${each.value.name}-*"
         Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
       },
       {
@@ -300,41 +326,49 @@ resource "aws_iam_role_policy" "deploy_iam" {
   })
 }
 
-# --- What the deploy role may do elsewhere ---
+# --- What a deploy role may do elsewhere ---
 #
-# Limited to this project's names wherever AWS puts the name into a resource's address. Networks,
-# CloudFront and private DNS have random ids there, so for those the role can also change what other
-# projects in the account have. Use a separate AWS account if that matters.
+# Limited to the names of its environment wherever AWS puts the name into a resource's address.
+# Networks, CloudFront and private DNS have random ids there. For those, the last statement below
+# forbids whatever is tagged as the other environment. infra/ gives everything it creates these tags.
+#
+# So the two environments are kept apart, but not completely. AWS has no way to limit everything: a
+# dev job could still remove the tags from production's private DNS, or start its own container in
+# production's network. The role can also change the networks, CloudFront and private DNS of other
+# projects in the account. If that matters, use separate AWS accounts.
 #
 # There is no sts:AssumeRole and no AWS managed policy such as PowerUserAccess, which includes it.
 # With it, the role could switch to any role that trusts the whole account, such as the ones CDK
 # creates.
 
 resource "aws_iam_role_policy" "deploy" {
+  for_each = local.environments
+
   name = "deploy"
-  role = aws_iam_role.deploy.id
+  role = aws_iam_role.deploy[each.key].id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
+        # Shows the names of all states, not what is in them.
         Sid      = "FindStates"
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = aws_s3_bucket.state.arn
       },
       {
-        # Not the state of this folder: it describes the deploy role.
-        Sid      = "ReadAndWriteStates"
+        # Not the state of this folder either: it describes the deploy roles.
+        Sid      = "ReadAndWriteState"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject"]
-        Resource = [for name in ["dev", "prod"] : "${aws_s3_bucket.state.arn}/${name}/terraform.tfstate"]
+        Resource = "${aws_s3_bucket.state.arn}/${each.key}/terraform.tfstate"
       },
       {
-        Sid      = "LockStates"
+        Sid      = "LockState"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-        Resource = [for name in ["dev", "prod"] : "${aws_s3_bucket.state.arn}/${name}/terraform.tfstate.tflock"]
+        Resource = "${aws_s3_bucket.state.arn}/${each.key}/terraform.tfstate.tflock"
       },
       {
         Sid      = "SignInToImages"
@@ -343,6 +377,8 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = "*"
       },
       {
+        # Both environments share the repositories, and AWS can't limit any of this to some tags. So
+        # there is no permission to delete, and the repositories refuse to change an existing tag.
         Sid    = "PushImages"
         Effect = "Allow"
         Action = [
@@ -354,39 +390,37 @@ resource "aws_iam_role_policy" "deploy" {
       },
       {
         # The part after the last colon starts with the type: cluster/<name>, targetgroup/<name>/<id>.
-        Sid    = "ManageThisProject"
+        Sid    = "ManageThisEnvironment"
         Effect = "Allow"
         Action = ["ecs:*", "elasticloadbalancing:*", "logs:*", "rds:*", "ssm:*"]
-        Resource = concat(
-          flatten([for name in local.environments : [
-            "${local.regional.ecs}:*/${name}",
-            "${local.regional.ecs}:*/${name}/*",
-            "${local.regional.ecs}:*/${name}-*",
-            "${local.regional.elasticloadbalancing}:*/${name}/*",
-            "${local.regional.elasticloadbalancing}:*/${name}-*",
-            "${local.regional.rds}:*:${name}",
-            "${local.regional.rds}:*:${name}-final-*",
-          ]]),
-          [
-            "${local.regional.logs}:log-group:/${var.project}/*",
-            "${local.regional.ssm}:parameter/${var.project}/*",
-            # RDS wants permission for its own default option group too.
-            "${local.regional.rds}:og:default:*",
-          ],
-        )
+        Resource = [
+          "${local.regional.ecs}:cluster/${each.value.name}",
+          "${local.regional.ecs}:*/${each.value.name}/*",
+          "${local.regional.ecs}:task-definition/${each.value.name}-*",
+          "${local.regional.elasticloadbalancing}:*/${each.value.name}/*",
+          "${local.regional.elasticloadbalancing}:targetgroup/${each.value.name}-*",
+          "${local.regional.logs}:log-group:/${var.project}/${each.key}/*",
+          "${local.regional.rds}:*:${each.value.name}",
+          "${local.regional.rds}:*:${each.value.name}-final-*",
+          # RDS wants permission for its own default option group too.
+          "${local.regional.rds}:og:default:*",
+          "${local.regional.ssm}:parameter/${var.project}/${each.key}/*",
+        ]
       },
       {
         Sid      = "ManageUploads"
         Effect   = "Allow"
         Action   = "s3:*"
-        Resource = flatten([for arn in local.upload_buckets : [arn, "${arn}/*"]])
+        Resource = [each.value.upload_bucket, "${each.value.upload_bucket}/*"]
       },
       {
-        # AWS can't limit these to names.
+        # AWS can't limit these to names. The two checks on security groups are part of creating a
+        # load balancer.
         Sid    = "ReadLists"
         Effect = "Allow"
         Action = [
-          "ec2:Describe*", "ec2:GetManagedPrefixListEntries", "ecs:DeregisterTaskDefinition",
+          "ec2:Describe*", "ec2:GetManagedPrefixListEntries", "ec2:GetSecurityGroupsForVpc",
+          "ec2:ValidateSecurityGroupQuotasForInterface", "ecs:DeregisterTaskDefinition",
           "ecs:DescribeTaskDefinition", "elasticloadbalancing:Describe*", "logs:DescribeLogGroups",
           "rds:Describe*", "ssm:DescribeParameters",
         ]
@@ -437,7 +471,20 @@ resource "aws_iam_role_policy" "deploy" {
         Resource = "arn:${local.partition}:route53:::hostedzone/*"
         Condition = {
           "ForAllValues:StringEquals" = {
-            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = [for name in local.environments : "api.${name}.internal"]
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = ["api.${each.value.name}.internal"]
+          }
+        }
+      },
+      {
+        # Wins over everything above. Lists are not affected: they have no tags.
+        Sid      = "KeepOutOfTheOtherEnvironment"
+        Effect   = "Deny"
+        Action   = ["cloudfront:*", "ec2:*", "servicediscovery:*"]
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "aws:ResourceTag/Project"     = var.project
+            "aws:ResourceTag/Environment" = each.value.other
           }
         }
       },

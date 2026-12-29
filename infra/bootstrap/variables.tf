@@ -1,5 +1,9 @@
 variable "project" {
-  description = "Name of the project. Every AWS name starts with it. The same value goes to infra/."
+  description = <<-EOT
+    Name of the project. Every AWS name starts with it. The same value goes to infra/.
+    With several projects in one AWS account, no name may be another one plus -dev or -prod, with or
+    without more after it: next to shop, a project shop-dev would be reachable for shop's dev role.
+  EOT
   type        = string
 
   # The same rules as in infra/variables.tf, so that a name accepted here also works there.

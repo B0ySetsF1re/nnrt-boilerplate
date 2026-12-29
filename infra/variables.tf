@@ -1,7 +1,11 @@
 # --- Which environment ---
 
 variable "project" {
-  description = "Name of the project. Every AWS name starts with it. The same value as in infra/bootstrap."
+  description = <<-EOT
+    Name of the project. Every AWS name starts with it. The same value as in infra/bootstrap.
+    With several projects in one AWS account, no name may be another one plus -dev or -prod, with or
+    without more after it: next to shop, a project shop-dev would be reachable for shop's dev role.
+  EOT
   type        = string
 
   validation {
@@ -38,7 +42,10 @@ variable "region" {
 }
 
 variable "image_tag" {
-  description = "Tag of the images to run. Both image repositories must have it before an apply."
+  description = <<-EOT
+    Tag of the images to run: dev-<commit> or prod-<commit>, because each environment keeps its last
+    10 images. Both image repositories must have it before an apply.
+  EOT
   type        = string
 }
 

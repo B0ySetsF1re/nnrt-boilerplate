@@ -9,9 +9,16 @@
 # the new tasks run, a few minutes, the old ones keep their open database connections but can't open
 # new ones. Tokens signed with the old JWT secret stop working, so everyone has to sign in again.
 #
-# IF AN APPLY THAT SETS NEW SECRETS FAILS, THE FIRST ONE INCLUDED: add 1 again, then apply. RDS may
-# have got the new password and Parameter Store not. A plain retry would make a different password
-# and send it only to the one that is still missing it. A new number sends the same one to both.
+# RDS and Parameter Store have the same password only if both got it in the same apply. ADD 1 TO
+# secrets_version AND APPLY, which sends a new one to both, whenever only one of them was set:
+#
+# - An apply that sets new secrets failed, the first one included. RDS may have got the password and
+#   Parameter Store not. A plain retry would make a different one, only for Parameter Store.
+# - Only the parameter or only the database was created again. For example, destroying production
+#   while it is protected: AWS refuses to delete the database, but the parameter may be gone by then.
+#   The next apply makes a new parameter, with a password the database doesn't know.
+#
+# The sign is an API that can't start, with "password authentication failed" in its log.
 
 # Letters and digits only: they need no escaping, and RDS forbids some symbols.
 ephemeral "random_password" "database" {
